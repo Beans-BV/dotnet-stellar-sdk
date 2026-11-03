@@ -15,7 +15,7 @@ public class LiquidityPoolId
     ///     Constructs a <c>LiquidityPoolId</c> by computing the SHA-256 hash of the XDR-encoded pool parameters.
     /// </summary>
     /// <param name="type">The type of the liquidity pool.</param>
-    /// <param name="assetA">The first asset in the pool (must be lexicographically less than assetB).</param>
+    /// <param name="assetA">The first asset in the pool (must be less than assetB, as defined by <see cref="Asset.CompareTo" />).</param>
     /// <param name="assetB">The second asset in the pool.</param>
     /// <param name="fee">The fee charged per trade in basis points.</param>
     public LiquidityPoolId(LiquidityPoolType.LiquidityPoolTypeEnum type, Asset assetA, Asset assetB, int fee)

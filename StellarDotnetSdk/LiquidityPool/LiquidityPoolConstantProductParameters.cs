@@ -10,15 +10,17 @@ using Int32 = Int32;
 
 /// <summary>
 ///     Represents the parameters for a constant-product liquidity pool (x * y = k).
-///     The two assets must be in lexicographic order (Asset A &lt; Asset B).
+///     The two assets must be in the order defined by <see cref="Asset.CompareTo" /> (Asset A &lt; Asset B).
 /// </summary>
 public class LiquidityPoolConstantProductParameters : LiquidityPoolParameters
 {
     /// <summary>
     ///     Constructs a <c>LiquidityPoolConstantProductParameters</c> with the two assets and fee.
-    ///     Assets must be in lexicographic order (Asset A &lt; Asset B).
+    ///     Assets must be in the order defined by <see cref="Asset.CompareTo" /> (Asset A &lt; Asset B), which is the
+    ///     order stellar-core requires. For two credit assets with the same code it is not the order of the issuers'
+    ///     <c>G...</c> strkey text.
     /// </summary>
-    /// <param name="assetA">The first asset in the pool (must be lexicographically less than assetB).</param>
+    /// <param name="assetA">The first asset in the pool (must be less than assetB, as defined by <see cref="Asset.CompareTo" />).</param>
     /// <param name="assetB">The second asset in the pool.</param>
     /// <param name="feeBp">The fee charged per trade in basis points (typically 30).</param>
     public LiquidityPoolConstantProductParameters(Asset assetA, Asset assetB, int feeBp)
@@ -28,19 +30,19 @@ public class LiquidityPoolConstantProductParameters : LiquidityPoolParameters
 
         if (assetA.CompareTo(assetB) >= 0)
         {
-            throw new ArgumentException("Asset A must be < Asset B (Lexicographic Order).");
+            throw new ArgumentException("Asset A must be < Asset B, in the order defined by Asset.CompareTo.");
         }
 
         Fee = feeBp;
     }
 
     /// <summary>
-    ///     The first asset in the pool (lexicographically smaller).
+    ///     The first asset in the pool (the smaller one, as defined by <see cref="Asset.CompareTo" />).
     /// </summary>
     public Asset AssetA { get; }
 
     /// <summary>
-    ///     The second asset in the pool (lexicographically larger).
+    ///     The second asset in the pool (the larger one, as defined by <see cref="Asset.CompareTo" />).
     /// </summary>
     public Asset AssetB { get; }
 

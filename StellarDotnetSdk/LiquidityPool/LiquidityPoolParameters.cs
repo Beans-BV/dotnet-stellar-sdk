@@ -19,7 +19,7 @@ public abstract class LiquidityPoolParameters
     ///     Creates a <see cref="LiquidityPoolParameters" /> instance for the specified pool type.
     /// </summary>
     /// <param name="type">The type of the liquidity pool.</param>
-    /// <param name="assetA">The first asset in the pool (must be lexicographically less than assetB).</param>
+    /// <param name="assetA">The first asset in the pool (must be less than assetB, as defined by <see cref="Asset.CompareTo" />).</param>
     /// <param name="assetB">The second asset in the pool.</param>
     /// <param name="feeBp">The fee charged per trade in basis points.</param>
     public static LiquidityPoolParameters Create(
