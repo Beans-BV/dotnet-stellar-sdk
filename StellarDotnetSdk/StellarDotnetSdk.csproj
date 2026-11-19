@@ -70,12 +70,6 @@
     </ItemGroup>
 
     <ItemGroup>
-        <Compile Remove="Operations\AllowTrustOperation.cs" />
-        <Compile Remove="Operations\InflationOperation.cs" />
-        <Compile Remove="Operations\ManageOfferOperation.cs" />
-    </ItemGroup>
-
-    <ItemGroup>
         <InternalsVisibleTo Include="StellarDotnetSdk.Tests" />
         <InternalsVisibleTo Include="StellarDotnetSdk.NetStandard21.Tests" />
     </ItemGroup>
