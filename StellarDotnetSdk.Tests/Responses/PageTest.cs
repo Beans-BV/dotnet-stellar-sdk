@@ -11,7 +11,7 @@ using StellarDotnetSdk.Converters;
 using StellarDotnetSdk.Requests;
 using StellarDotnetSdk.Responses;
 using StellarDotnetSdk.Tests.Requests;
-using StellarDotnetSdk.Tests.Sep.Sep0007.Fixtures;
+using StellarDotnetSdk.Tests.Fixtures;
 
 namespace StellarDotnetSdk.Tests.Responses;
 
@@ -111,6 +111,36 @@ public class PageTest
         {
             Assert.AreEqual("Bearer my-token", request.Headers.Authorization?.ToString());
         }
+    }
+
+    /// <summary>
+    ///     Verifies that a relative next or prev href is resolved against the URI the page was fetched from, so it
+    ///     reaches the right path with its query intact. Parsing a root-relative href on its own would make it an
+    ///     absolute file URI on Unix (and throw on Windows), sending the query as part of the path.
+    /// </summary>
+    [TestMethod]
+    [DataRow("/transactions?cursor=200&limit=2&order=asc", DisplayName = "Root-relative")]
+    [DataRow("transactions?cursor=200&limit=2&order=asc", DisplayName = "Path-relative")]
+    [DataRow("//evil.example.invalid/transactions?cursor=200&limit=2&order=asc", DisplayName = "Scheme-relative")]
+    public async Task NextPageAndPreviousPage_RelativeHref_ResolvedAgainstFetchedPage(string href)
+    {
+        // Arrange
+        var json = PageJsonWithLinks(href, href);
+        var handler = new ScriptedHttpMessageHandler(
+            ScriptedHttpMessageHandler.Ok(json),
+            ScriptedHttpMessageHandler.Ok(json),
+            ScriptedHttpMessageHandler.Ok(json));
+        using var httpClient = new DefaultStellarSdkHttpClient("my-token", innerHandler: handler);
+        using var server = new Server(HorizonUri, httpClient);
+
+        // Act
+        var firstPage = await server.Transactions.Execute();
+        var nextPage = await firstPage.NextPage()!;
+        await nextPage.PreviousPage()!;
+
+        // Assert
+        Assert.AreEqual(NextHref, handler.Requests[1].RequestUri!.AbsoluteUri);
+        Assert.AreEqual(NextHref, handler.Requests[2].RequestUri!.AbsoluteUri);
     }
 
     /// <summary>
@@ -322,8 +352,8 @@ public class PageTest
     /// <summary>
     ///     Verifies that a page the SDK did not fetch (here, deserialized directly) has no client to reuse and
     ///     still follows its link, as it is, with a new client: the request reaches the loopback server the link
-    ///     names, over a real <see cref="HttpClient" />. Like the other loopback tests, it needs 127.0.0.1 exempt
-    ///     from any proxy environment variable.
+    ///     names, over a real <see cref="HttpClient" />. The SDK creates that client, so the test cannot turn its
+    ///     proxy off, and it is inconclusive when 127.0.0.1 would go through a proxy.
     /// </summary>
     [TestMethod]
     public async Task NextPage_OnPageNotFetchedBySdk_FollowsWithNewHttpClient()
@@ -331,6 +361,7 @@ public class PageTest
         // Arrange
         using var loopback = new LoopbackHttpServer((_, stream, cancellationToken) =>
             LoopbackHttpServer.WriteAsync(stream, OkResponse(PageJson), cancellationToken));
+        LoopbackProxy.SkipIfProxied(new Uri($"http://127.0.0.1:{loopback.Port}/"));
         var json = PageJsonWithLinks($"http://127.0.0.1:{loopback.Port}/transactions?cursor=200", PrevHref);
         var page = JsonSerializer.Deserialize<Page<TransactionResponse>>(json, JsonOptions.DefaultOptions)!;
 
@@ -345,8 +376,8 @@ public class PageTest
     /// <summary>
     ///     Verifies that the origin a page's follows go to is the one the request was sent to, not the one a
     ///     redirect took it to: with a real handler following a 302 from the configured server to another server,
-    ///     NextPage still goes to the configured server, so a redirect cannot move the client's credentials. Like
-    ///     the other loopback tests, it needs 127.0.0.1 exempt from any proxy environment variable.
+    ///     NextPage still goes to the configured server, so a redirect cannot move the client's credentials. Its
+    ///     handler does not use a proxy, so the requests reach the loopback servers whatever the environment says.
     /// </summary>
     [TestMethod]
     public async Task NextPage_AfterRedirectOnFirstRequest_StaysOnRequestedOrigin()
@@ -361,7 +392,7 @@ public class PageTest
             LoopbackHttpServer.WriteAsync(stream, requestLine.StartsWith("GET /transactions?cursor=200")
                 ? OkResponse(PageJson)
                 : RedirectResponse($"http://127.0.0.1:{otherServer.Port}/transactions"), cancellationToken));
-        using var httpClient = new HttpClient(new HttpClientHandler());
+        using var httpClient = new HttpClient(new HttpClientHandler { UseProxy = false });
         using var server = new Server($"http://127.0.0.1:{configured.Port}", httpClient);
 
         // Act
