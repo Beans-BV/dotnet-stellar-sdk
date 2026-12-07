@@ -32,20 +32,24 @@ public class LiquidityPoolIdTest
     }
 
     /// <summary>
-    ///     Verifies that LiquidityPoolId constructor throws ArgumentException when assets are not in lexicographic order.
+    ///     Verifies that LiquidityPoolId constructor throws ArgumentException when assetA is not less than assetB, as
+    ///     defined by <see cref="Asset.CompareTo" />.
     /// </summary>
     [TestMethod]
-    public void Constructor_WithAssetsNotInLexicographicOrder_ThrowsArgumentException()
+    public void Constructor_WithAssetsOutOfOrder_ThrowsArgumentException()
     {
         // Arrange
         var assetA = Asset.Create("native");
         var assetB = Asset.CreateNonNativeAsset("ABC", "GDQNY3PBOJOKYZSRMK2S7LHHGWZIUISD4QORETLMXEWXBI7KFZZMKTL3");
 
         // Act & Assert
-        Assert.ThrowsException<ArgumentException>(
+        var ex = Assert.ThrowsException<ArgumentException>(
             () => new LiquidityPoolId(XDR.LiquidityPoolType.LiquidityPoolTypeEnum.LIQUIDITY_POOL_CONSTANT_PRODUCT,
                 assetB, assetA,
-                LiquidityPoolParameters.Fee), "Asset A must be < Asset B (Lexicographic Order)");
+                LiquidityPoolParameters.Fee));
+        Assert.AreEqual("Invalid Liquidity Pool ID", ex.Message);
+        Assert.AreEqual("Asset A must be < Asset B, in the order defined by Asset.CompareTo.",
+            ex.InnerException?.Message);
     }
 
     /// <summary>
