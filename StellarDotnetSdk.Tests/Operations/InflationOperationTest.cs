@@ -82,6 +82,29 @@ public class InflationOperationTest
     }
 
     /// <summary>
+    ///     Verifies that a V0 envelope with inflation operations decodes, hashes the way stellar-core hashes a V0
+    ///     transaction, and re-encodes to the identical V0 envelope. Inflation ended in protocol 12, before V1 envelopes
+    ///     existed, so every applied inflation transaction is a V0 envelope.
+    /// </summary>
+    [TestMethod]
+    public void FromEnvelopeXdr_WithV0InflationEnvelope_DecodesHashesAndReEncodesUnchanged()
+    {
+        // Arrange
+        var envelope = CreateV0InflationEnvelope();
+        var envelopeBase64 = ToBase64(envelope);
+
+        // Act
+        var transaction = Transaction.FromEnvelopeXdr(envelopeBase64);
+
+        // Assert
+        Assert.AreEqual(2, transaction.Operations.Length);
+        Assert.IsInstanceOfType(transaction.Operations[0], typeof(InflationOperation));
+        Assert.IsInstanceOfType(transaction.Operations[1], typeof(InflationOperation));
+        CollectionAssert.AreEqual(ComputeV0Hash(envelope.V0.Tx, Network.Test()), transaction.Hash(Network.Test()));
+        Assert.AreEqual(envelopeBase64, transaction.ToEnvelopeXdrBase64(TransactionBase.TransactionXdrVersion.V0));
+    }
+
+    /// <summary>
     ///     Verifies that <see cref="Operation.FromXdr" /> decodes an inflation operation that re-encodes unchanged.
     /// </summary>
     [TestMethod]
@@ -128,6 +151,38 @@ public class InflationOperationTest
         return envelope;
     }
 
+    /// <summary>
+    ///     Builds a V0 envelope with the template's source account, sequence number and signatures, and two inflation
+    ///     operations.
+    /// </summary>
+    private static TransactionEnvelope CreateV0InflationEnvelope()
+    {
+        var template = TransactionEnvelope.Decode(new XdrDataInputStream(Convert.FromBase64String(TemplateEnvelope)));
+        var tx = template.V1.Tx;
+        return new TransactionEnvelope
+        {
+            Discriminant = EnvelopeType.Create(EnvelopeType.EnvelopeTypeEnum.ENVELOPE_TYPE_TX_V0),
+            V0 = new TransactionV0Envelope
+            {
+                Tx = new TransactionV0
+                {
+                    SourceAccountEd25519 = tx.SourceAccount.Ed25519,
+                    Fee = tx.Fee,
+                    SeqNum = tx.SeqNum,
+                    TimeBounds = tx.Cond.TimeBounds,
+                    Memo = tx.Memo,
+                    Operations =
+                    [
+                        CreateInflationXdrOperation(null),
+                        CreateInflationXdrOperation(OperationSource),
+                    ],
+                    Ext = new TransactionV0.TransactionV0Ext { Discriminant = 0 },
+                },
+                Signatures = template.V1.Signatures,
+            },
+        };
+    }
+
     private static xdrSDK.Operation CreateInflationXdrOperation(KeyPair? source)
     {
         return new xdrSDK.Operation
@@ -145,6 +200,21 @@ public class InflationOperationTest
         var writer = new XdrDataOutputStream();
         TransactionEnvelope.Encode(writer, envelope);
         return Convert.ToBase64String(writer.ToArray());
+    }
+
+    /// <summary>
+    ///     Computes the hash stellar-core gives a V0 transaction,
+    ///     <c>SHA-256(SHA-256(passphrase) || ENVELOPE_TYPE_TX || KEY_TYPE_ED25519 || TransactionV0)</c>, straight from the
+    ///     XDR, without the SDK's transaction classes.
+    /// </summary>
+    private static byte[] ComputeV0Hash(TransactionV0 transaction, Network network)
+    {
+        var writer = new XdrDataOutputStream();
+        writer.Write(SHA256.HashData(Encoding.UTF8.GetBytes(network.NetworkPassphrase)));
+        EnvelopeType.Encode(writer, EnvelopeType.Create(EnvelopeType.EnvelopeTypeEnum.ENVELOPE_TYPE_TX));
+        CryptoKeyType.Encode(writer, CryptoKeyType.Create(CryptoKeyType.CryptoKeyTypeEnum.KEY_TYPE_ED25519));
+        TransactionV0.Encode(writer, transaction);
+        return SHA256.HashData(writer.ToArray());
     }
 
     /// <summary>

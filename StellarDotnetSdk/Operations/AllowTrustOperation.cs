@@ -39,9 +39,11 @@ public sealed class AllowTrustOperation : Operation
     public KeyPair Trustor { get; }
 
     /// <summary>
-    ///     The code of the asset whose trustline the operation changes. The asset's issuer is the operation's
-    ///     <see cref="Operation.SourceAccount" />, or the transaction's source account when the operation has none. This
-    ///     is the code up to its first NUL byte; the full padded code is kept in the XDR body.
+    ///     The code of the asset whose trustline the operation changes. The asset's issuer is the Ed25519 account behind
+    ///     the operation's <see cref="Operation.SourceAccount" />, or behind the transaction's source account when the
+    ///     operation has none. Read it from <see cref="IAccountId.SigningKey" />: when the source is muxed,
+    ///     <see cref="IAccountId.AccountId" /> is its <c>M...</c> address, not the issuer's <c>G...</c> address. This is
+    ///     the code up to its first NUL byte; the full padded code is kept in the XDR body.
     /// </summary>
     public string AssetCode { get; }
 
