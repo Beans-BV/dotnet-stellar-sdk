@@ -3,7 +3,7 @@ on:
   push:
     branches:
       - main
-  pull_request_target:
+  pull_request:
     types:
       - opened
       - synchronize
@@ -26,8 +26,6 @@ jobs:
           echo "GitHub Head Ref: ${{github.head_ref}}"
       - name: Checkout
         uses: actions/checkout@v4
-        with:
-          ref: ${{github.head_ref}}
       - name: Setup .NET
         uses: actions/setup-dotnet@v4
         with:
