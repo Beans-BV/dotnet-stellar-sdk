@@ -28,6 +28,16 @@ public class TransactionPreconditions
     public const ulong TimeoutInfinite = 0;
 
     /// <summary>
+    ///     Whether these preconditions were decoded from <c>PRECOND_V2</c>. Kept so that a <c>PRECOND_V2</c> whose
+    ///     fields are all at their default values re-encodes as <c>PRECOND_V2</c> instead of <c>PRECOND_TIME</c> or
+    ///     <c>PRECOND_NONE</c>, which would change the transaction's bytes and hash. It belongs to this instance: it
+    ///     stays set if <see cref="TimeBounds" /> is changed afterwards, and it goes with the instance wherever it is
+    ///     used, including <see cref="TransactionBuilder.AddPreconditions" />. <c>PRECOND_V2</c> is a valid encoding in
+    ///     both cases. It does not affect <see cref="HasV2" />.
+    /// </summary>
+    private bool _decodedAsV2;
+
+    /// <summary>
     ///     Gets the optional ledger bounds, restricting the transaction to a range of ledger sequence numbers.
     /// </summary>
     public LedgerBounds? LedgerBounds { get; init; }
@@ -77,6 +87,10 @@ public class TransactionPreconditions
     ///     Determines whether any version 2 precondition fields are set (ledger bounds, sequence constraints, or extra
     ///     signers).
     /// </summary>
+    /// <remarks>
+    ///     Preconditions decoded from <c>PRECOND_V2</c> with every V2 field at its default value return <c>false</c>
+    ///     here, yet <see cref="ToXdr" /> still encodes them as <c>PRECOND_V2</c> to keep the transaction's bytes.
+    /// </remarks>
     /// <returns><c>true</c> if any V2 precondition is present; otherwise, <c>false</c>.</returns>
     public bool HasV2()
     {
@@ -99,6 +113,7 @@ public class TransactionPreconditions
         {
             PreconditionType.PreconditionTypeEnum.PRECOND_V2 => new TransactionPreconditions
             {
+                _decodedAsV2 = true,
                 LedgerBounds = preconditions.V2.LedgerBounds != null
                     ? LedgerBounds.FromXdr(preconditions.V2.LedgerBounds)
                     : null,
@@ -124,13 +139,13 @@ public class TransactionPreconditions
 
     /// <summary>
     ///     Converts this instance to its XDR <see cref="Preconditions" /> representation.
-    ///     Uses <c>PRECOND_V2</c> when any V2 fields are set, <c>PRECOND_TIME</c> when only time bounds are present,
-    ///     or <c>PRECOND_NONE</c> otherwise.
+    ///     Uses <c>PRECOND_V2</c> when <see cref="HasV2" /> is <c>true</c> or the preconditions were decoded from
+    ///     <c>PRECOND_V2</c>, <c>PRECOND_TIME</c> when only time bounds are present, or <c>PRECOND_NONE</c> otherwise.
     /// </summary>
     /// <returns>A <see cref="Preconditions" /> XDR object corresponding to the active precondition fields.</returns>
     public Preconditions ToXdr()
     {
-        if (HasV2())
+        if (_decodedAsV2 || HasV2())
         {
             return new Preconditions
             {

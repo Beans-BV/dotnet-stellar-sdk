@@ -113,6 +113,11 @@ public class TransactionBuilder
     /// </summary>
     /// <param name="preconditions">The preconditions to apply.</param>
     /// <returns>Builder object so you can chain methods.</returns>
+    /// <remarks>
+    ///     Preconditions taken from a transaction decoded from XDR (<see cref="Transaction.Preconditions" />) keep that
+    ///     transaction's precondition arm: if it was <c>PRECOND_V2</c>, the built transaction uses <c>PRECOND_V2</c>
+    ///     too, even when only time bounds (or nothing) are set.
+    /// </remarks>
     public TransactionBuilder AddPreconditions(TransactionPreconditions preconditions)
     {
         _preconditions = preconditions ??
