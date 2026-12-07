@@ -17,6 +17,11 @@ namespace StellarDotnetSdk.Operations;
 ///         Allow Trust
 ///     </a>
 /// </summary>
+/// <remarks>
+///     Unlike <see cref="Responses.Operations.AllowTrustOperationResponse" />, this type is deliberately not marked
+///     <c>[Obsolete]</c>. It only exists so that historical transactions can be decoded, and code
+///     that reads them has to name it, so an obsolete warning would fall on exactly the callers it is meant for.
+/// </remarks>
 public sealed class AllowTrustOperation : Operation
 {
     private readonly byte[] _encodedAllowTrustOp;
