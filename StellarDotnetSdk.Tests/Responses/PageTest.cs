@@ -10,8 +10,8 @@ using Microsoft.VisualStudio.TestTools.UnitTesting;
 using StellarDotnetSdk.Converters;
 using StellarDotnetSdk.Requests;
 using StellarDotnetSdk.Responses;
-using StellarDotnetSdk.Tests.Requests;
 using StellarDotnetSdk.Tests.Fixtures;
+using StellarDotnetSdk.Tests.Requests;
 
 namespace StellarDotnetSdk.Tests.Responses;
 

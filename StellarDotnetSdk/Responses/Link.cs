@@ -199,8 +199,11 @@ public class Link<TResponse> : Link where TResponse : Response
     internal Task<TResponse> FollowOnOrigin(HttpClient httpClient, Uri origin)
     {
         // Resolve against the origin rather than parsing the href alone: new Uri("/path?q") on Unix is an absolute
-        // file URI, which pinning would turn into a request for "/path%3Fq" rather than throwing. Page links are
-        // never templated (no converter makes them so), so the href needs no expansion.
+        // file URI, which pinning would turn into a request for "/path%3Fq" rather than throwing. The href is used
+        // as is, without Resolve(): page links are never TemplatedLinks, because JsonOptions registers
+        // LinkJsonConverter only for Link<EffectResponse> and Link<Response>, so a Link<Page<T>> goes through the
+        // default converter, which ignores "templated". Registering a LinkJsonConverter for a page link type would
+        // make this request the raw template text.
         var uri = new UriBuilder(new Uri(origin, Href))
         {
             Scheme = origin.Scheme,
