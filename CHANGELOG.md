@@ -6,6 +6,19 @@ All notable changes to this project are documented here. The format is based on
 
 ## [Unreleased]
 
+### Fixed
+
+- A transaction decoded from XDR whose preconditions are `PRECOND_V2` with every field other than the time
+  bounds at its default value was re-encoded as `PRECOND_TIME` (or as `PRECOND_NONE` when the time bounds were
+  absent too). Its `Hash`, `ToEnvelopeXdr` and any signature made from it were therefore for a different
+  transaction than the one decoded, and a fee bump wrapping it got a wrong outer hash too. stellar-core accepts
+  such transactions since Protocol 19, and they occur on Mainnet.
+  `TransactionPreconditions.FromXdr` now remembers that it decoded `PRECOND_V2`, so `ToXdr` keeps that arm and
+  a decoded transaction re-encodes to its original bytes. `HasV2()` is unchanged: it still reports only whether a
+  V2 field is set. Preconditions you create yourself are encoded as before; a decoded instance keeps
+  `PRECOND_V2` wherever you use it, including when you pass it to `TransactionBuilder.AddPreconditions`
+  ([#281](https://github.com/Beans-BV/dotnet-stellar-sdk/issues/281)).
+
 ## [17.0.0] - 2026-10-29
 
 > **Major release; recompile required.** Protocol 30 support: XDR regenerated from stellar-xdr `v30.0` (CAP-84
