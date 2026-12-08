@@ -1008,13 +1008,6 @@ public class TransactionTest
         Assert.AreEqual(1, built.Preconditions!.ExtraSigners!.Count);
     }
 
-    private static string EncodePreconditions(XdrSdk.Preconditions preconditions)
-    {
-        var stream = new XdrSdk.XdrDataOutputStream();
-        XdrSdk.Preconditions.Encode(stream, preconditions);
-        return Convert.ToBase64String(stream.ToArray());
-    }
-
     /// <summary>
     ///     Verifies that a decoded transaction whose preconditions are <c>PRECOND_NONE</c> has no preconditions and
     ///     re-encodes as <c>PRECOND_NONE</c> with its original bytes and hash.
@@ -1052,6 +1045,13 @@ public class TransactionTest
     {
         var stream = new XdrSdk.XdrDataOutputStream();
         XdrSdk.TransactionEnvelope.Encode(stream, envelope);
+        return Convert.ToBase64String(stream.ToArray());
+    }
+
+    private static string EncodePreconditions(XdrSdk.Preconditions preconditions)
+    {
+        var stream = new XdrSdk.XdrDataOutputStream();
+        XdrSdk.Preconditions.Encode(stream, preconditions);
         return Convert.ToBase64String(stream.ToArray());
     }
 
