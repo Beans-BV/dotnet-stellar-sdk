@@ -113,10 +113,23 @@ public class TransactionBuilder
     /// </summary>
     /// <param name="preconditions">The preconditions to apply.</param>
     /// <returns>Builder object so you can chain methods.</returns>
+    /// <remarks>
+    ///     Preconditions taken from a transaction decoded from XDR (<see cref="Transaction.Preconditions" />) keep that
+    ///     transaction's precondition arm: if it was <c>PRECOND_V2</c>, the built transaction uses <c>PRECOND_V2</c>
+    ///     too, even when only time bounds (or nothing) are set. The builder keeps a copy of
+    ///     <paramref name="preconditions" />, so <see cref="AddTimeBounds" /> does not change the instance passed in
+    ///     or the transaction it came from. It replaces any preconditions set before, including time bounds from an
+    ///     earlier <see cref="AddTimeBounds" /> call: set time bounds in <paramref name="preconditions" /> or call
+    ///     <see cref="AddTimeBounds" /> after this method.
+    /// </remarks>
     public TransactionBuilder AddPreconditions(TransactionPreconditions preconditions)
     {
-        _preconditions = preconditions ??
-                         throw new ArgumentNullException(nameof(preconditions), "preconditions cannot be null");
+        if (preconditions == null)
+        {
+            throw new ArgumentNullException(nameof(preconditions), "preconditions cannot be null");
+        }
+
+        _preconditions = preconditions.Copy();
         return this;
     }
 
