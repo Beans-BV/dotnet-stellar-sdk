@@ -102,6 +102,25 @@ public class TransactionPreconditions
     }
 
     /// <summary>
+    ///     Returns a copy of these preconditions, including whether they were decoded from <c>PRECOND_V2</c>, so that
+    ///     setting <see cref="TimeBounds" /> on the copy or changing its <see cref="ExtraSigners" /> list leaves this
+    ///     instance unchanged.
+    /// </summary>
+    internal TransactionPreconditions Copy()
+    {
+        return new TransactionPreconditions
+        {
+            _decodedAsV2 = _decodedAsV2,
+            LedgerBounds = LedgerBounds,
+            MinSequenceAge = MinSequenceAge,
+            MinSequenceNumber = MinSequenceNumber,
+            MinSequenceLedgerGap = MinSequenceLedgerGap,
+            ExtraSigners = ExtraSigners?.ToList(),
+            TimeBounds = TimeBounds,
+        };
+    }
+
+    /// <summary>
     ///     Creates a <see cref="TransactionPreconditions" /> from its XDR <see cref="Preconditions" /> representation.
     ///     Returns <c>null</c> for <c>PRECOND_NONE</c>.
     /// </summary>

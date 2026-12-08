@@ -939,6 +939,109 @@ public class TransactionTest
             fromCreated.ToXdrV1().Cond.Discriminant.InnerValue);
     }
 
+    /// <summary>
+    ///     Verifies that <see cref="TransactionBuilder.AddPreconditions" /> takes a copy: adding time bounds in the
+    ///     builder leaves the decoded transaction the preconditions came from unchanged, while the built transaction
+    ///     still keeps <c>PRECOND_V2</c>.
+    /// </summary>
+    [TestMethod]
+    public void Build_WithPreconditionsFromDecodedTransactionAndTimeBounds_LeavesDecodedTransactionUnchanged()
+    {
+        // Arrange
+        var network = Network.Public();
+        var envelopeXdr = DecodeEnvelope(MainnetDefaultValuedPrecondV2Envelope);
+        envelopeXdr.V1.Tx.Cond.V2.TimeBounds = null;
+        var envelope = EncodeEnvelope(envelopeXdr);
+        var decoded = Transaction.FromEnvelopeXdr(envelope);
+        var timeBounds = new TimeBounds(0, 100);
+
+        // Act
+        var built = new TransactionBuilder(new Account(KeyPair.Random().AccountId, 7))
+            .AddOperation(new BumpSequenceOperation(1))
+            .AddPreconditions(decoded.Preconditions!)
+            .AddTimeBounds(timeBounds)
+            .Build();
+
+        // Assert
+        Assert.IsNull(decoded.TimeBounds);
+        Assert.AreEqual(envelope, decoded.ToEnvelopeXdrBase64());
+        CollectionAssert.AreEqual(HashOfEnvelope(envelope, network), decoded.Hash(network));
+        Assert.AreEqual(timeBounds, built.TimeBounds);
+        Assert.AreEqual(XdrSdk.PreconditionType.PreconditionTypeEnum.PRECOND_V2,
+            built.ToXdrV1().Cond.Discriminant.InnerValue);
+    }
+
+    /// <summary>
+    ///     Verifies that the copy <see cref="TransactionBuilder.AddPreconditions" /> keeps has every precondition field,
+    ///     so they all reach the built transaction, and that it has its own <see cref="TransactionPreconditions.ExtraSigners" />
+    ///     list, so changing the caller's list afterwards does not change the built transaction.
+    /// </summary>
+    [TestMethod]
+    public void Build_WithAddPreconditions_KeepsEveryFieldAndOwnExtraSignersList()
+    {
+        // Arrange
+        var signer = SignerUtil.Ed25519PublicKey(KeyPair.Random());
+        var preconditions = new TransactionPreconditions
+        {
+            LedgerBounds = LedgerBounds.FromXdr(new XdrSdk.LedgerBounds
+            {
+                MinLedger = new XdrSdk.Uint32(1),
+                MaxLedger = new XdrSdk.Uint32(2),
+            }),
+            MinSequenceAge = 3,
+            MinSequenceNumber = 4,
+            MinSequenceLedgerGap = 5,
+            ExtraSigners = [signer],
+            TimeBounds = new TimeBounds(6, 7),
+        };
+        var expected = EncodePreconditions(preconditions.ToXdr());
+        var builder = new TransactionBuilder(new Account(KeyPair.Random().AccountId, 7))
+            .AddOperation(new BumpSequenceOperation(1))
+            .AddPreconditions(preconditions);
+
+        // Act
+        preconditions.ExtraSigners.Add(SignerUtil.Ed25519PublicKey(KeyPair.Random()));
+        var built = builder.Build();
+
+        // Assert
+        Assert.AreEqual(expected, EncodePreconditions(built.ToXdrV1().Cond));
+        Assert.AreEqual(1, built.Preconditions!.ExtraSigners!.Count);
+    }
+
+    private static string EncodePreconditions(XdrSdk.Preconditions preconditions)
+    {
+        var stream = new XdrSdk.XdrDataOutputStream();
+        XdrSdk.Preconditions.Encode(stream, preconditions);
+        return Convert.ToBase64String(stream.ToArray());
+    }
+
+    /// <summary>
+    ///     Verifies that a decoded transaction whose preconditions are <c>PRECOND_NONE</c> has no preconditions and
+    ///     re-encodes as <c>PRECOND_NONE</c> with its original bytes and hash.
+    /// </summary>
+    [TestMethod]
+    public void FromEnvelopeXdr_WithPrecondNone_KeepsHashAndBytes()
+    {
+        // Arrange
+        var network = Network.Public();
+        var envelopeXdr = DecodeEnvelope(MainnetDefaultValuedPrecondV2Envelope);
+        envelopeXdr.V1.Tx.Cond = new XdrSdk.Preconditions
+        {
+            Discriminant = XdrSdk.PreconditionType.Create(XdrSdk.PreconditionType.PreconditionTypeEnum.PRECOND_NONE),
+        };
+        var envelope = EncodeEnvelope(envelopeXdr);
+
+        // Act
+        var transaction = Transaction.FromEnvelopeXdr(envelope);
+
+        // Assert
+        Assert.IsNull(transaction.Preconditions);
+        Assert.AreEqual(envelope, transaction.ToEnvelopeXdrBase64());
+        Assert.AreEqual(XdrSdk.PreconditionType.PreconditionTypeEnum.PRECOND_NONE,
+            transaction.ToXdrV1().Cond.Discriminant.InnerValue);
+        CollectionAssert.AreEqual(HashOfEnvelope(envelope, network), transaction.Hash(network));
+    }
+
     internal static XdrSdk.TransactionEnvelope DecodeEnvelope(string envelope)
     {
         return XdrSdk.TransactionEnvelope.Decode(
