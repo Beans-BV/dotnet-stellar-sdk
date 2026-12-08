@@ -18,6 +18,13 @@ All notable changes to this project are documented here. The format is based on
   V2 field is set. Preconditions you create yourself are encoded as before; a decoded instance keeps
   `PRECOND_V2` wherever you use it, including when you pass it to `TransactionBuilder.AddPreconditions`
   ([#281](https://github.com/Beans-BV/dotnet-stellar-sdk/issues/281)).
+- `TransactionBuilder.AddPreconditions` kept the instance it was given, so a later `AddTimeBounds` on the
+  builder also set the time bounds on that instance. When it came from a decoded transaction
+  (`transaction.Preconditions`), that transaction's `Hash` and `ToEnvelopeXdr` changed with it. The builder
+  now keeps its own copy of the preconditions it is given, so changes you make to that instance after calling
+  `AddPreconditions` (such as setting `TimeBounds` or adding to `ExtraSigners`) no longer reach the built
+  transaction: set them before the call, or use `AddTimeBounds`
+  ([#284](https://github.com/Beans-BV/dotnet-stellar-sdk/pull/284)).
 
 ## [17.0.0] - 2026-10-29
 
