@@ -22,7 +22,7 @@ public class LedgerKeyLiquidityPool : LedgerKey
     /// <summary>
     ///     Constructs a <c>LedgerKeyLiquidityPool</c> from asset pair and fee, computing the pool ID automatically.
     /// </summary>
-    /// <param name="assetA">The first asset in the pool (must be lexicographically less than assetB).</param>
+    /// <param name="assetA">The first asset in the pool (must be less than assetB, as defined by <see cref="StellarDotnetSdk.Assets.Asset.CompareTo" />).</param>
     /// <param name="assetB">The second asset in the pool.</param>
     /// <param name="fee">The fee charged per trade in basis points (typically 30).</param>
     public LedgerKeyLiquidityPool(Assets_Asset assetA, Assets_Asset assetB, int fee)

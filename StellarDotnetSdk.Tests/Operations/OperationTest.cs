@@ -1087,11 +1087,11 @@ public class OperationTest
     }
 
     /// <summary>
-    ///     Verifies that LiquidityPoolDepositOperation constructor throws ArgumentException when assets are not in
-    ///     lexicographic order.
+    ///     Verifies that LiquidityPoolDepositOperation constructor throws ArgumentException when assetA is not less
+    ///     than assetB, as defined by <see cref="Asset.CompareTo" />.
     /// </summary>
     [TestMethod]
-    public void Constructor_WithAssetsNotInLexicographicOrder_ThrowsArgumentException()
+    public void Constructor_WithAssetsOutOfOrder_ThrowsArgumentException()
     {
         // Arrange
         var keypairAssetA = KeyPair.Random();
@@ -1104,9 +1104,11 @@ public class OperationTest
         var maxPrice = Price.FromString("0.02");
 
         // Act & Assert
-        Assert.ThrowsException<ArgumentException>(
-            () => new LiquidityPoolDepositOperation(assetAmountA, assetAmountB, minPrice, maxPrice),
-            "Asset A must be < Asset B (Lexicographic Order)");
+        var ex = Assert.ThrowsException<ArgumentException>(
+            () => new LiquidityPoolDepositOperation(assetAmountA, assetAmountB, minPrice, maxPrice));
+        Assert.AreEqual("Invalid Liquidity Pool ID", ex.Message);
+        Assert.AreEqual("Asset A must be < Asset B, in the order defined by Asset.CompareTo.",
+            ex.InnerException?.Message);
     }
 
     /// <summary>
@@ -1186,11 +1188,11 @@ public class OperationTest
     }
 
     /// <summary>
-    ///     Verifies that LiquidityPoolWithdrawOperation constructor throws ArgumentException when assets are not in
-    ///     lexicographic order.
+    ///     Verifies that LiquidityPoolWithdrawOperation constructor throws ArgumentException when assetA is not less
+    ///     than assetB, as defined by <see cref="Asset.CompareTo" />.
     /// </summary>
     [TestMethod]
-    public void Constructor_WithAssetsNotInLexicographicOrder_ThrowsArgumentExceptionWithInvalidPoolIdMessage()
+    public void Constructor_WithAssetsOutOfOrder_ThrowsArgumentExceptionWithInvalidPoolIdMessage()
     {
         // Arrange
         // GC5SIC4E3V56VOHJ3OZAX5SJDTWY52JYI2AFK6PUGSXFVRJQYQXXZBZF
@@ -1209,6 +1211,8 @@ public class OperationTest
         var ex = Assert.ThrowsException<ArgumentException>(() =>
             new LiquidityPoolWithdrawOperation(assetAmountB, assetAmountA, "100", source));
         Assert.AreEqual("Invalid Liquidity Pool ID", ex.Message);
+        Assert.AreEqual("Asset A must be < Asset B, in the order defined by Asset.CompareTo.",
+            ex.InnerException?.Message);
     }
 
     /// <summary>

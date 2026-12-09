@@ -41,6 +41,20 @@ All notable changes to this project are documented here. The format is based on
   unchanged, so the operation does not change the bytes or hash of a decoded transaction. Use
   `SetTrustlineFlagsOperation` to change trustline authorization.
 
+- `Asset.CompareTo` ordered two credit assets with the same code by their issuers' `G...` strkey text, while
+  stellar-core orders them by the issuers' raw 32-byte keys. The two orders disagree whenever the issuers first
+  differ at a letter and a digit (base32 puts `2` to `7` after `Z`, ASCII puts them before `A`), which is common.
+  For those pairs, `LiquidityPoolConstantProductParameters` and `LiquidityPoolId` threw on the asset order the
+  network requires and accepted the reverse one, which the network rejects as malformed and which gives the
+  wrong pool ID. Decoding the XDR of such a pool threw as well, both in a `ChangeTrust` operation's pool share
+  asset and in a liquidity pool ledger entry. `CompareTo` now compares the issuers' key bytes, matching
+  stellar-core and the JS (`@stellar/stellar-sdk`) and Go SDKs. If you swapped the assets to work around the
+  exception, swap them back: the order you passed is now rejected. Comparing two credit assets of the same type
+  with the same code and different issuers now throws `ArgumentException` if either issuer is not a valid account
+  ID (a sort that uses `CompareTo` reports it as the `InvalidOperationException` that wraps it), and the
+  out-of-order exception's message no longer says "Lexicographic Order"
+  ([#257](https://github.com/Beans-BV/dotnet-stellar-sdk/issues/257)).
+
 ## [17.0.0] - 2026-10-29
 
 > **Major release; recompile required.** Protocol 30 support: XDR regenerated from stellar-xdr `v30.0` (CAP-84
