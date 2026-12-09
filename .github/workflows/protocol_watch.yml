@@ -1,0 +1,27 @@
+name: Protocol Watch
+on:
+  schedule:
+    - cron: '0 6 * * *'
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: 'Print findings only, do not create or update the issue'
+        type: boolean
+        default: true
+permissions:
+  contents: read
+  issues: write
+env:
+  # Protocol version the SDK supports. Raise it after each protocol release.
+  SDK_PROTOCOL: 30
+jobs:
+  protocol_watch:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Check for new protocol signals
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DRY_RUN: ${{ inputs.dry_run || false }}
+        run: bash .github/scripts/protocol-watch.sh
