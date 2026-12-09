@@ -7,7 +7,7 @@ using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
 
-namespace StellarDotnetSdk.Tests.Sep.Sep0007.Fixtures;
+namespace StellarDotnetSdk.Tests.Fixtures;
 
 /// <summary>
 ///     A raw HTTP/1.1 server on 127.0.0.1, so the HTTP tests can drive the real <see cref="SocketsHttpHandler" />

@@ -17,6 +17,7 @@ using StellarDotnetSdk.Sep.Sep0038;
 using StellarDotnetSdk.Sep.Sep0038.Exceptions;
 using StellarDotnetSdk.Sep.Sep0038.Requests;
 using StellarDotnetSdk.Sep.Sep0038.Responses;
+using StellarDotnetSdk.Tests.Fixtures;
 
 namespace StellarDotnetSdk.Tests.Sep.Sep0038;
 
@@ -60,20 +61,6 @@ public class QuoteServiceTest
         var quote = JsonNode.Parse(ReadTestData("quote-response.json"))!.AsObject();
         edit(quote);
         return quote.ToJsonString();
-    }
-
-    /// <summary>
-    ///     The loopback tests need a direct connection; an <c>http_proxy</c> without a <c>no_proxy</c> entry for
-    ///     loopback would send them to the proxy, and they would fail for a reason that is not the code's.
-    /// </summary>
-    private static void SkipIfLoopbackIsProxied(Uri uri)
-    {
-        // GetProxy still names the proxy for a no_proxy address; IsBypassed is what says the request goes direct.
-        var proxy = HttpClient.DefaultProxy.GetProxy(uri);
-        if (proxy != null && proxy != uri && !HttpClient.DefaultProxy.IsBypassed(uri))
-        {
-            Assert.Inconclusive($"Requests to {uri} go through the proxy {proxy}; set no_proxy to run this test.");
-        }
     }
 
     private static QuoteRequest ValidQuoteRequest()
@@ -1402,7 +1389,7 @@ public class QuoteServiceTest
         using var server = new LoopbackServer(_ => Encoding.ASCII.GetBytes(
             "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: 1000\r\n\r\n{\"ass"),
             stallAfterResponse: true);
-        SkipIfLoopbackIsProxied(new Uri(server.Address));
+        LoopbackProxy.SkipIfProxied(new Uri(server.Address));
         using var service = new QuoteService(server.Address + "/sep38", null,
             new StellarDotnetSdk.Requests.HttpResilienceOptions { RequestTimeout = TimeSpan.FromMilliseconds(300) });
 
@@ -1652,7 +1639,7 @@ public class QuoteServiceTest
         using var target = new LoopbackServer(_ => Response(201, QuoteJson(q => q.Remove("sell_delivery_method"))));
         using var origin = new LoopbackServer(_ => Encoding.ASCII.GetBytes(
             $"HTTP/1.1 307 Temporary Redirect\r\nLocation: {target.Address}/quote\r\nContent-Length: 0\r\n\r\n"));
-        SkipIfLoopbackIsProxied(new Uri(origin.Address));
+        LoopbackProxy.SkipIfProxied(new Uri(origin.Address));
         using var service = new QuoteService(origin.Address);
 
         var ex = await Assert.ThrowsExceptionAsync<UnexpectedResponseException>(() =>
@@ -1673,7 +1660,7 @@ public class QuoteServiceTest
         using var target = new LoopbackServer(_ => Response(201, QuoteJson(q => q.Remove("sell_delivery_method"))));
         using var origin = new LoopbackServer(_ => Encoding.ASCII.GetBytes(
             $"HTTP/1.1 {status} Redirect\r\nLocation: {target.Address}/quote\r\nContent-Length: 0\r\n\r\n"));
-        SkipIfLoopbackIsProxied(new Uri(origin.Address));
+        LoopbackProxy.SkipIfProxied(new Uri(origin.Address));
         // A plain HttpClient follows redirects, and updates the request's URI to the final location.
         using var httpClient = new HttpClient();
         using var service = new QuoteService(origin.Address, httpClient);

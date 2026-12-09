@@ -15,6 +15,7 @@ using StellarDotnetSdk.Accounts;
 using StellarDotnetSdk.Requests;
 using StellarDotnetSdk.Sep.Sep0007;
 using StellarDotnetSdk.Sep.Sep0007.Exceptions;
+using StellarDotnetSdk.Tests.Fixtures;
 using StellarDotnetSdk.Tests.Sep.Sep0007.Fixtures;
 using StellarDotnetSdk.Transactions;
 
