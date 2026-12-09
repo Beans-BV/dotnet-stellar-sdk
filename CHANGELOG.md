@@ -31,6 +31,16 @@ All notable changes to this project are documented here. The format is based on
   fetch (for example, one you deserialized yourself) still follows its link
   as it is, with a new client ([#193](https://github.com/Beans-BV/dotnet-stellar-sdk/issues/193)).
 
+- `Transaction.FromEnvelopeXdr`, `TransactionBuilder.FromEnvelopeXdr`, `FeeBumpTransaction.FromEnvelopeXdr` and
+  `Operation.FromXdr` threw `NotSupportedException` for any transaction holding an `ALLOW_TRUST` or `INFLATION`
+  operation, so applied transactions with either one could not be decoded or hashed. That has been the case since
+  10.0.0, which removed both builders
+  ([#274](https://github.com/Beans-BV/dotnet-stellar-sdk/issues/274)). They now decode to the new decode-only
+  `AllowTrustOperation` (`Trustor`, `AssetCode`, and the raw `Authorize` value) and `InflationOperation`. Neither
+  has a public constructor. `AllowTrustOperation` keeps the XDR body it was decoded from and writes it back
+  unchanged, so the operation does not change the bytes or hash of a decoded transaction. Use
+  `SetTrustlineFlagsOperation` to change trustline authorization.
+
 ## [17.0.0] - 2026-10-29
 
 > **Major release; recompile required.** Protocol 30 support: XDR regenerated from stellar-xdr `v30.0` (CAP-84

@@ -98,12 +98,10 @@ public abstract class Operation
             OperationType.OperationTypeEnum.SET_OPTIONS =>
                 SetOptionsOperation.FromXdr(body.SetOptionsOp),
             OperationType.OperationTypeEnum.CHANGE_TRUST => ChangeTrustOperation.FromXdr(body.ChangeTrustOp),
-            OperationType.OperationTypeEnum.ALLOW_TRUST =>
-                throw new NotSupportedException("AllowTrustOperation is no longer supported."),
+            OperationType.OperationTypeEnum.ALLOW_TRUST => AllowTrustOperation.FromXdr(body.AllowTrustOp),
             OperationType.OperationTypeEnum.ACCOUNT_MERGE =>
                 new AccountMergeOperation(body.Destination),
-            OperationType.OperationTypeEnum.INFLATION => throw new NotSupportedException(
-                "InflationOperation is no longer supported."),
+            OperationType.OperationTypeEnum.INFLATION => InflationOperation.FromXdr(),
             OperationType.OperationTypeEnum.MANAGE_DATA =>
                 ManageDataOperation.FromXdr(body.ManageDataOp),
             OperationType.OperationTypeEnum.BUMP_SEQUENCE => new BumpSequenceOperation(body.BumpSequenceOp
