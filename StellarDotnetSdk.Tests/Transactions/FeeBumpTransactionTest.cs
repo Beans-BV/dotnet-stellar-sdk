@@ -6,6 +6,7 @@ using StellarDotnetSdk.Assets;
 using StellarDotnetSdk.Memos;
 using StellarDotnetSdk.Operations;
 using StellarDotnetSdk.Transactions;
+using XdrSdk = StellarDotnetSdk.Xdr;
 
 namespace StellarDotnetSdk.Tests.Transactions;
 
@@ -127,6 +128,46 @@ public class FeeBumpTransactionTest
 
         // Assert
         Assert.AreEqual(xdr, tx.ToEnvelopeXdrBase64());
+    }
+
+    /// <summary>
+    ///     Verifies that a decoded fee bump whose inner transaction has default-valued <c>PRECOND_V2</c> preconditions
+    ///     keeps both the inner and the outer hash, and re-encodes to the original envelope.
+    /// </summary>
+    [TestMethod]
+    public void FromEnvelopeXdr_WithInnerDefaultValuedPrecondV2_KeepsHashesAndBytes()
+    {
+        // Arrange
+        var network = Network.Public();
+        var innerEnvelope = TransactionTest.DecodeEnvelope(TransactionTest.MainnetDefaultValuedPrecondV2Envelope);
+        var feeBumpEnvelope = TransactionTest.EncodeEnvelope(new XdrSdk.TransactionEnvelope
+        {
+            Discriminant = XdrSdk.EnvelopeType.Create(XdrSdk.EnvelopeType.EnvelopeTypeEnum.ENVELOPE_TYPE_TX_FEE_BUMP),
+            FeeBump = new XdrSdk.FeeBumpTransactionEnvelope
+            {
+                Tx = new XdrSdk.FeeBumpTransaction
+                {
+                    FeeSource = innerEnvelope.V1.Tx.SourceAccount,
+                    Fee = new XdrSdk.Int64(1500),
+                    InnerTx = new XdrSdk.FeeBumpTransaction.FeeBumpTransactionInnerTx
+                    {
+                        Discriminant = XdrSdk.EnvelopeType.Create(XdrSdk.EnvelopeType.EnvelopeTypeEnum.ENVELOPE_TYPE_TX),
+                        V1 = innerEnvelope.V1,
+                    },
+                    Ext = new XdrSdk.FeeBumpTransaction.FeeBumpTransactionExt { Discriminant = 0 },
+                },
+                Signatures = [innerEnvelope.V1.Signatures[0]],
+            },
+        });
+
+        // Act
+        var feeBump = FeeBumpTransaction.FromEnvelopeXdr(feeBumpEnvelope);
+
+        // Assert
+        Assert.AreEqual(feeBumpEnvelope, feeBump.ToEnvelopeXdrBase64());
+        CollectionAssert.AreEqual(TransactionTest.HashOfEnvelope(feeBumpEnvelope, network), feeBump.Hash(network));
+        Assert.AreEqual("b4a6d6a2dfc62268a5f864f51d761207641e0c72bd8eb277159005f0f3503db9",
+            Convert.ToHexString(feeBump.InnerTransaction.Hash(network)).ToLowerInvariant());
     }
 
     /// <summary>

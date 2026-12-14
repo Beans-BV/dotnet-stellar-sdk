@@ -113,6 +113,17 @@ public class TransactionBuilder
     /// </summary>
     /// <param name="preconditions">The preconditions to apply.</param>
     /// <returns>Builder object so you can chain methods.</returns>
+    /// <remarks>
+    ///     Preconditions taken from a transaction decoded from XDR (<see cref="Transaction.Preconditions" />) keep that
+    ///     transaction's precondition arm: if it was <c>PRECOND_V2</c>, the built transaction uses <c>PRECOND_V2</c>
+    ///     too, even when only time bounds (or nothing) are set. It replaces any preconditions set before, including
+    ///     time bounds from an earlier <see cref="AddTimeBounds" /> call: set time bounds in
+    ///     <paramref name="preconditions" /> or call <see cref="AddTimeBounds" /> after this method, not both, since
+    ///     <see cref="AddTimeBounds" /> throws if time bounds are already set. The builder keeps a reference to
+    ///     <paramref name="preconditions" /> until <see cref="AddTimeBounds" /> or <see cref="Build" />, whichever comes
+    ///     first, so changes made to it before then reach the built transaction; after that the builder works on its
+    ///     own copy, and changes made to <paramref name="preconditions" /> no longer reach it.
+    /// </remarks>
     public TransactionBuilder AddPreconditions(TransactionPreconditions preconditions)
     {
         _preconditions = preconditions ??
@@ -144,6 +155,10 @@ public class TransactionBuilder
     /// </summary>
     /// <param name="timeBounds">timeBounds</param>
     /// <returns>Builder object so you can chain methods.</returns>
+    /// <remarks>
+    ///     The builder sets the time bounds on its own copy of its preconditions, so this method does not change the
+    ///     instance passed to <see cref="AddPreconditions" /> or a transaction already built by this builder.
+    /// </remarks>
     public TransactionBuilder AddTimeBounds(TimeBounds timeBounds)
     {
         if (timeBounds == null)
@@ -156,7 +171,11 @@ public class TransactionBuilder
             throw new Exception("TimeBounds already set.");
         }
 
-        _preconditions.TimeBounds = timeBounds;
+        // Set the time bounds on a copy, so neither the instance passed to AddPreconditions (which may belong to a
+        // decoded transaction) nor a transaction already built from this builder changes.
+        var preconditions = _preconditions.Copy();
+        preconditions.TimeBounds = timeBounds;
+        _preconditions = preconditions;
 
         return this;
     }
@@ -195,6 +214,10 @@ public class TransactionBuilder
     /// <summary>
     ///     Builds a transaction. It will increment sequence number of the source account.
     /// </summary>
+    /// <remarks>
+    ///     The transaction gets its own copy of the builder's preconditions, so it does not change when the instance
+    ///     passed to <see cref="AddPreconditions" />, this builder, or another transaction it built changes later.
+    /// </remarks>
     /// <returns></returns>
     public Transaction Build()
     {
@@ -203,8 +226,10 @@ public class TransactionBuilder
         //var totalFee = operations.Length * _fee;
         var opsCount = Convert.ToUInt32(operations.Length);
         var totalFee = checked(opsCount * _fee);
+        // Give the transaction its own copy, so later changes to the instance passed to AddPreconditions, to another
+        // transaction built by this builder, or to this builder do not change its bytes and hash.
         var transaction = new Transaction(_sourceAccount.MuxedAccount, totalFee,
-            _sourceAccount.IncrementedSequenceNumber, operations, _memo, _preconditions, _sorobanData);
+            _sourceAccount.IncrementedSequenceNumber, operations, _memo, _preconditions.Copy(), _sorobanData);
         // Increment sequence number when there were no exceptions when creating a transaction
         _sourceAccount.IncrementSequenceNumber();
         return transaction;

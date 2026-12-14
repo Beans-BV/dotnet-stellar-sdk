@@ -55,15 +55,16 @@ public class TransactionPreconditionsTest
     }
 
     /// <summary>
-    ///     Verifies that TransactionPreconditions round-trips from V2 to V1 XDR when only time bounds are present.
+    ///     Verifies that <c>PRECOND_V2</c> preconditions with only time bounds set re-encode as <c>PRECOND_V2</c>, not
+    ///     <c>PRECOND_TIME</c>, so a decoded transaction keeps its bytes and hash.
     /// </summary>
     [TestMethod]
-    public void FromXdr_WithV2PreconditionsContainingOnlyTimeBounds_RoundTripsToV1()
+    public void FromXdr_WithV2PreconditionsContainingOnlyTimeBounds_RoundTripsToV2()
     {
         // Arrange
         const ulong minTime = 1UL;
         const ulong maxTime = 2UL;
-        var preconditions = new xdrSDK.Preconditions
+        var original = new xdrSDK.Preconditions
         {
             Discriminant = xdrSDK.PreconditionType.Create(xdrSDK.PreconditionType.PreconditionTypeEnum.PRECOND_V2),
             V2 = new xdrSDK.PreconditionsV2
@@ -78,25 +79,126 @@ public class TransactionPreconditionsTest
                 ExtraSigners = [],
             },
         };
-
-        var stream = new xdrSDK.XdrDataOutputStream();
-        xdrSDK.Preconditions.Encode(stream, preconditions);
-        preconditions = xdrSDK.Preconditions.Decode(new xdrSDK.XdrDataInputStream(stream.ToArray()));
+        var originalBytes = Encode(original);
 
         // Act
-        var transactionPreconditions = TransactionPreconditions.FromXdr(preconditions);
+        var transactionPreconditions = TransactionPreconditions.FromXdr(Decode(originalBytes));
 
         // Assert
         Assert.IsNotNull(transactionPreconditions);
-        Assert.AreEqual(transactionPreconditions.TimeBounds, new TimeBounds(1L, 2L));
+        Assert.AreEqual(new TimeBounds(1L, 2L), transactionPreconditions.TimeBounds);
+        Assert.IsFalse(transactionPreconditions.HasV2(), "No V2 field is set, so HasV2 must stay false.");
 
-        preconditions = transactionPreconditions.ToXdr();
+        var reencoded = transactionPreconditions.ToXdr();
+        Assert.AreEqual(xdrSDK.PreconditionType.PreconditionTypeEnum.PRECOND_V2, reencoded.Discriminant.InnerValue);
+        Assert.IsNull(reencoded.TimeBounds);
+        CollectionAssert.AreEqual(originalBytes, Encode(reencoded));
+    }
 
-        Assert.AreEqual(preconditions.Discriminant.InnerValue,
-            xdrSDK.PreconditionType.PreconditionTypeEnum.PRECOND_TIME);
-        Assert.AreEqual(minTime, preconditions.TimeBounds.MinTime.InnerValue.InnerValue);
-        Assert.AreEqual(maxTime, preconditions.TimeBounds.MaxTime.InnerValue.InnerValue);
-        Assert.IsNull(preconditions.V2);
+    /// <summary>
+    ///     Verifies that <c>PRECOND_V2</c> preconditions with every field at its default value, time bounds included,
+    ///     re-encode as <c>PRECOND_V2</c>, not <c>PRECOND_NONE</c>.
+    /// </summary>
+    [TestMethod]
+    public void FromXdr_WithAllDefaultV2Preconditions_RoundTripsToV2()
+    {
+        // Arrange
+        var original = new xdrSDK.Preconditions
+        {
+            Discriminant = xdrSDK.PreconditionType.Create(xdrSDK.PreconditionType.PreconditionTypeEnum.PRECOND_V2),
+            V2 = new xdrSDK.PreconditionsV2
+            {
+                MinSeqLedgerGap = new xdrSDK.Uint32(0),
+                MinSeqAge = new xdrSDK.Duration(new xdrSDK.Uint64(0L)),
+                ExtraSigners = [],
+            },
+        };
+        var originalBytes = Encode(original);
+
+        // Act
+        var transactionPreconditions = TransactionPreconditions.FromXdr(Decode(originalBytes));
+
+        // Assert
+        Assert.IsNotNull(transactionPreconditions);
+        Assert.IsNull(transactionPreconditions.TimeBounds);
+        Assert.IsFalse(transactionPreconditions.HasV2(), "No V2 field is set, so HasV2 must stay false.");
+        CollectionAssert.AreEqual(originalBytes, Encode(transactionPreconditions.ToXdr()));
+    }
+
+    /// <summary>
+    ///     Verifies that preconditions decoded from <c>PRECOND_V2</c> keep that arm after their time bounds are changed,
+    ///     and encode the new time bounds.
+    /// </summary>
+    [TestMethod]
+    public void ToXdr_WithDecodedV2PreconditionsAndChangedTimeBounds_StaysV2()
+    {
+        // Arrange
+        var original = new xdrSDK.Preconditions
+        {
+            Discriminant = xdrSDK.PreconditionType.Create(xdrSDK.PreconditionType.PreconditionTypeEnum.PRECOND_V2),
+            V2 = new xdrSDK.PreconditionsV2
+            {
+                MinSeqLedgerGap = new xdrSDK.Uint32(0),
+                MinSeqAge = new xdrSDK.Duration(new xdrSDK.Uint64(0L)),
+                ExtraSigners = [],
+            },
+        };
+        var transactionPreconditions = TransactionPreconditions.FromXdr(Decode(Encode(original)));
+        Assert.IsNotNull(transactionPreconditions);
+
+        // Act
+        transactionPreconditions.TimeBounds = new TimeBounds(5L, 6L);
+        var reencoded = transactionPreconditions.ToXdr();
+
+        // Assert
+        Assert.AreEqual(xdrSDK.PreconditionType.PreconditionTypeEnum.PRECOND_V2, reencoded.Discriminant.InnerValue);
+        Assert.IsNotNull(reencoded.V2.TimeBounds);
+        Assert.AreEqual(5UL, reencoded.V2.TimeBounds.MinTime.InnerValue.InnerValue);
+        Assert.AreEqual(6UL, reencoded.V2.TimeBounds.MaxTime.InnerValue.InnerValue);
+    }
+
+    /// <summary>
+    ///     Verifies that preconditions created in code with only time bounds set still encode as <c>PRECOND_TIME</c>.
+    /// </summary>
+    [TestMethod]
+    public void ToXdr_WithCreatedPreconditionsContainingOnlyTimeBounds_EncodesAsTime()
+    {
+        // Arrange
+        var transactionPreconditions = new TransactionPreconditions { TimeBounds = new TimeBounds(1L, 2L) };
+
+        // Act
+        var xdr = transactionPreconditions.ToXdr();
+
+        // Assert
+        Assert.IsFalse(transactionPreconditions.HasV2());
+        Assert.AreEqual(xdrSDK.PreconditionType.PreconditionTypeEnum.PRECOND_TIME, xdr.Discriminant.InnerValue);
+    }
+
+    /// <summary>
+    ///     Verifies that <c>PRECOND_TIME</c> preconditions re-encode as <c>PRECOND_TIME</c>.
+    /// </summary>
+    [TestMethod]
+    public void FromXdr_WithTimePreconditions_RoundTripsToTime()
+    {
+        // Arrange
+        var original = new xdrSDK.Preconditions
+        {
+            Discriminant = xdrSDK.PreconditionType.Create(xdrSDK.PreconditionType.PreconditionTypeEnum.PRECOND_TIME),
+            TimeBounds = new xdrSDK.TimeBounds
+            {
+                MinTime = new xdrSDK.TimePoint(new xdrSDK.Uint64(1UL)),
+                MaxTime = new xdrSDK.TimePoint(new xdrSDK.Uint64(2UL)),
+            },
+        };
+        var originalBytes = Encode(original);
+
+        // Act
+        var transactionPreconditions = TransactionPreconditions.FromXdr(Decode(originalBytes));
+
+        // Assert
+        Assert.IsNotNull(transactionPreconditions);
+        Assert.IsFalse(transactionPreconditions.HasV2());
+        CollectionAssert.AreEqual(originalBytes, Encode(transactionPreconditions.ToXdr()));
     }
 
     /// <summary>
@@ -239,5 +341,17 @@ public class TransactionPreconditionsTest
         // Assert
         Assert.IsNotNull(transactionPreconditions);
         Assert.IsTrue(transactionPreconditions.HasV2());
+    }
+
+    private static byte[] Encode(xdrSDK.Preconditions preconditions)
+    {
+        var stream = new xdrSDK.XdrDataOutputStream();
+        xdrSDK.Preconditions.Encode(stream, preconditions);
+        return stream.ToArray();
+    }
+
+    private static xdrSDK.Preconditions Decode(byte[] bytes)
+    {
+        return xdrSDK.Preconditions.Decode(new xdrSDK.XdrDataInputStream(bytes));
     }
 }

@@ -55,6 +55,28 @@ All notable changes to this project are documented here. The format is based on
   out-of-order exception's message no longer says "Lexicographic Order"
   ([#257](https://github.com/Beans-BV/dotnet-stellar-sdk/issues/257)).
 
+- A transaction decoded from XDR whose preconditions are `PRECOND_V2` with every field other than the time
+  bounds at its default value was re-encoded as `PRECOND_TIME` (or as `PRECOND_NONE` when the time bounds were
+  absent too). Its `Hash`, `ToEnvelopeXdr` and any signature made from it were therefore for a different
+  transaction than the one decoded, and a fee bump wrapping it got a wrong outer hash too. stellar-core accepts
+  such transactions since Protocol 19, and they occur on Mainnet.
+  `TransactionPreconditions.FromXdr` now remembers that it decoded `PRECOND_V2`, so `ToXdr` keeps that arm and
+  a decoded transaction re-encodes to its original bytes. `HasV2()` is unchanged: it still reports only whether a
+  V2 field is set. Preconditions you create yourself are encoded as before; a decoded instance keeps
+  `PRECOND_V2` wherever you use it, including when you pass it to `TransactionBuilder.AddPreconditions`
+  ([#281](https://github.com/Beans-BV/dotnet-stellar-sdk/issues/281)).
+
+- `TransactionBuilder.AddTimeBounds` set the time bounds on the builder's preconditions instance in place, so it
+  also changed the instance passed to `AddPreconditions` and any transaction already built by that builder. When
+  the instance came from a decoded transaction (`transaction.Preconditions`), or the builder was used again after
+  `Build()`, that transaction's `Hash` and `ToEnvelopeXdr` changed, and a signature already on it no longer
+  matched. `AddTimeBounds` now sets the time bounds on a copy, so neither changes, and `Build()` gives each
+  transaction its own copy of the preconditions, so a change made after `Build()` to the instance passed to
+  `AddPreconditions`, or to another transaction built by the same builder, no longer reaches it. Changes made to
+  that instance before `Build()` still apply, as before
+  ([#284](https://github.com/Beans-BV/dotnet-stellar-sdk/pull/284),
+  [#286](https://github.com/Beans-BV/dotnet-stellar-sdk/issues/286)).
+
 ## [17.0.0] - 2026-10-29
 
 > **Major release; recompile required.** Protocol 30 support: XDR regenerated from stellar-xdr `v30.0` (CAP-84
