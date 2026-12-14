@@ -74,6 +74,8 @@ The `stellar-dotnet-sdk` and `stellar-dotnet-sdk-xdr` packages multi-target the 
 
 NuGet resolves the best matching assembly for your project automatically.
 
+See the [release and support policy](docs/release-policy.md) for how we version releases, when new protocols reach NuGet, what happens to a target framework when its .NET version goes out of support, and which versions get fixes.
+
 .NET MAUI: validated on an Android emulator and four physical Android devices; iOS is not validated yet. See [MAUI compatibility](docs/maui-compatibility.md) for results, required workarounds (including for the published 15.1.0 package on Android), trimming settings and known limitations.
 
 ### TFM-specific API notes
