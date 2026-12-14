@@ -65,13 +65,17 @@ All notable changes to this project are documented here. The format is based on
   V2 field is set. Preconditions you create yourself are encoded as before; a decoded instance keeps
   `PRECOND_V2` wherever you use it, including when you pass it to `TransactionBuilder.AddPreconditions`
   ([#281](https://github.com/Beans-BV/dotnet-stellar-sdk/issues/281)).
-- `TransactionBuilder.AddPreconditions` kept the instance it was given, so a later `AddTimeBounds` on the
-  builder also set the time bounds on that instance. When it came from a decoded transaction
-  (`transaction.Preconditions`), that transaction's `Hash` and `ToEnvelopeXdr` changed with it. The builder
-  now keeps its own copy of the preconditions it is given, so changes you make to that instance after calling
-  `AddPreconditions` (such as setting `TimeBounds` or adding to `ExtraSigners`) no longer reach the built
-  transaction: set them before the call, or use `AddTimeBounds`
-  ([#284](https://github.com/Beans-BV/dotnet-stellar-sdk/pull/284)).
+
+- `TransactionBuilder.AddTimeBounds` set the time bounds on the builder's preconditions instance in place, so it
+  also changed the instance passed to `AddPreconditions` and any transaction already built by that builder. When
+  the instance came from a decoded transaction (`transaction.Preconditions`), or the builder was used again after
+  `Build()`, that transaction's `Hash` and `ToEnvelopeXdr` changed, and a signature already on it no longer
+  matched. `AddTimeBounds` now sets the time bounds on a copy, so neither changes, and `Build()` gives each
+  transaction its own copy of the preconditions, so a change made after `Build()` to the instance passed to
+  `AddPreconditions`, or to another transaction built by the same builder, no longer reaches it. Changes made to
+  that instance before `Build()` still apply, as before
+  ([#284](https://github.com/Beans-BV/dotnet-stellar-sdk/pull/284),
+  [#286](https://github.com/Beans-BV/dotnet-stellar-sdk/issues/286)).
 
 ## [17.0.0] - 2026-10-29
 

@@ -940,9 +940,10 @@ public class TransactionTest
     }
 
     /// <summary>
-    ///     Verifies that <see cref="TransactionBuilder.AddPreconditions" /> takes a copy: adding time bounds in the
-    ///     builder leaves the decoded transaction the preconditions came from unchanged, while the built transaction
-    ///     still keeps <c>PRECOND_V2</c>.
+    ///     Verifies that <see cref="TransactionBuilder.AddTimeBounds" /> sets the time bounds on a copy: after passing a
+    ///     decoded transaction's preconditions to <see cref="TransactionBuilder.AddPreconditions" />, adding time bounds
+    ///     in the builder leaves that decoded transaction unchanged, while the built transaction still keeps
+    ///     <c>PRECOND_V2</c>.
     /// </summary>
     [TestMethod]
     public void Build_WithPreconditionsFromDecodedTransactionAndTimeBounds_LeavesDecodedTransactionUnchanged()
@@ -972,12 +973,13 @@ public class TransactionTest
     }
 
     /// <summary>
-    ///     Verifies that the copy <see cref="TransactionBuilder.AddPreconditions" /> keeps has every precondition field,
-    ///     so they all reach the built transaction, and that it has its own <see cref="TransactionPreconditions.ExtraSigners" />
-    ///     list, so changing the caller's list afterwards does not change the built transaction.
+    ///     Verifies that the copy <see cref="TransactionBuilder.AddTimeBounds" /> sets the time bounds on keeps every
+    ///     other precondition field, so they all reach the built transaction, and that it has its own
+    ///     <see cref="TransactionPreconditions.ExtraSigners" /> list, so neither the instance passed to
+    ///     <see cref="TransactionBuilder.AddPreconditions" /> nor a later change to it reaches the built transaction.
     /// </summary>
     [TestMethod]
-    public void Build_WithAddPreconditions_KeepsEveryFieldAndOwnExtraSignersList()
+    public void AddTimeBounds_AfterAddPreconditions_KeepsEveryFieldAndLeavesPassedInstanceUnchanged()
     {
         // Arrange
         var signer = SignerUtil.Ed25519PublicKey(KeyPair.Random());
@@ -992,20 +994,123 @@ public class TransactionTest
             MinSequenceNumber = 4,
             MinSequenceLedgerGap = 5,
             ExtraSigners = [signer],
-            TimeBounds = new TimeBounds(6, 7),
         };
-        var expected = EncodePreconditions(preconditions.ToXdr());
+        var timeBounds = new TimeBounds(6, 7);
+        var expected = EncodePreconditions(new TransactionPreconditions
+        {
+            LedgerBounds = preconditions.LedgerBounds,
+            MinSequenceAge = 3,
+            MinSequenceNumber = 4,
+            MinSequenceLedgerGap = 5,
+            ExtraSigners = [signer],
+            TimeBounds = timeBounds,
+        }.ToXdr());
         var builder = new TransactionBuilder(new Account(KeyPair.Random().AccountId, 7))
             .AddOperation(new BumpSequenceOperation(1))
-            .AddPreconditions(preconditions);
+            .AddPreconditions(preconditions)
+            .AddTimeBounds(timeBounds);
 
         // Act
         preconditions.ExtraSigners.Add(SignerUtil.Ed25519PublicKey(KeyPair.Random()));
         var built = builder.Build();
 
         // Assert
+        Assert.IsNull(preconditions.TimeBounds);
         Assert.AreEqual(expected, EncodePreconditions(built.ToXdrV1().Cond));
         Assert.AreEqual(1, built.Preconditions!.ExtraSigners!.Count);
+    }
+
+    /// <summary>
+    ///     Verifies that calling <see cref="TransactionBuilder.AddTimeBounds" /> on a builder after
+    ///     <see cref="TransactionBuilder.Build" /> leaves the transaction already built unchanged: its time bounds,
+    ///     envelope and hash stay the same, while the next build gets the time bounds (#286).
+    /// </summary>
+    [TestMethod]
+    public void AddTimeBounds_AfterBuild_LeavesBuiltTransactionUnchanged()
+    {
+        // Arrange
+        var network = Network.Test();
+        var builder = new TransactionBuilder(new Account(KeyPair.Random().AccountId, 7))
+            .AddOperation(new BumpSequenceOperation(1));
+        var first = builder.Build();
+        var envelope = first.ToUnsignedEnvelopeXdrBase64();
+        var hash = first.Hash(network);
+        var timeBounds = new TimeBounds(0, 100);
+
+        // Act
+        builder.AddTimeBounds(timeBounds);
+        var second = builder.Build();
+
+        // Assert
+        Assert.IsNull(first.TimeBounds);
+        Assert.AreEqual(envelope, first.ToUnsignedEnvelopeXdrBase64());
+        CollectionAssert.AreEqual(hash, first.Hash(network));
+        Assert.AreEqual(timeBounds, second.TimeBounds);
+    }
+
+    /// <summary>
+    ///     Verifies that <see cref="TransactionBuilder.Build" /> gives the transaction its own copy of the preconditions:
+    ///     a change made to the instance passed to <see cref="TransactionBuilder.AddPreconditions" /> before
+    ///     <see cref="TransactionBuilder.Build" /> reaches the built transaction, while a change made after it (setting
+    ///     <see cref="TransactionPreconditions.TimeBounds" /> or adding to
+    ///     <see cref="TransactionPreconditions.ExtraSigners" />) leaves its envelope and hash unchanged.
+    /// </summary>
+    [TestMethod]
+    public void Build_WithAddPreconditions_LaterChangesToPassedInstanceDoNotReachBuiltTransaction()
+    {
+        // Arrange
+        var network = Network.Test();
+        var signer = SignerUtil.Ed25519PublicKey(KeyPair.Random());
+        var preconditions = new TransactionPreconditions { MinSequenceAge = 10, ExtraSigners = [] };
+        var builder = new TransactionBuilder(new Account(KeyPair.Random().AccountId, 7))
+            .AddOperation(new BumpSequenceOperation(1))
+            .AddPreconditions(preconditions);
+        preconditions.ExtraSigners.Add(signer);
+
+        // Act
+        var built = builder.Build();
+        var envelope = built.ToUnsignedEnvelopeXdrBase64();
+        var hash = built.Hash(network);
+        preconditions.TimeBounds = new TimeBounds(0, 100);
+        preconditions.ExtraSigners.Add(SignerUtil.Ed25519PublicKey(KeyPair.Random()));
+
+        // Assert
+        Assert.IsNull(built.TimeBounds);
+        Assert.AreEqual(1, built.Preconditions!.ExtraSigners!.Count);
+        Assert.AreEqual(signer, built.Preconditions.ExtraSigners[0]);
+        Assert.AreEqual(envelope, built.ToUnsignedEnvelopeXdrBase64());
+        CollectionAssert.AreEqual(hash, built.Hash(network));
+    }
+
+    /// <summary>
+    ///     Verifies that two transactions built by the same builder do not share preconditions: changing one built
+    ///     transaction's <see cref="Transaction.Preconditions" /> leaves the other one and the builder's next build
+    ///     unchanged (#286).
+    /// </summary>
+    [TestMethod]
+    public void Build_Twice_ChangingOneTransactionsPreconditionsLeavesOthersUnchanged()
+    {
+        // Arrange
+        var network = Network.Test();
+        var builder = new TransactionBuilder(new Account(KeyPair.Random().AccountId, 7))
+            .AddOperation(new BumpSequenceOperation(1))
+            .AddPreconditions(new TransactionPreconditions { MinSequenceAge = 10, ExtraSigners = [] });
+        var first = builder.Build();
+        var second = builder.Build();
+        var envelope = second.ToUnsignedEnvelopeXdrBase64();
+        var hash = second.Hash(network);
+
+        // Act
+        first.Preconditions!.TimeBounds = new TimeBounds(0, 100);
+        first.Preconditions.ExtraSigners!.Add(SignerUtil.Ed25519PublicKey(KeyPair.Random()));
+        var third = builder.Build();
+
+        // Assert
+        Assert.IsNull(second.TimeBounds);
+        Assert.AreEqual(envelope, second.ToUnsignedEnvelopeXdrBase64());
+        CollectionAssert.AreEqual(hash, second.Hash(network));
+        Assert.IsNull(third.TimeBounds);
+        Assert.AreEqual(0, third.Preconditions!.ExtraSigners!.Count);
     }
 
     /// <summary>
