@@ -118,19 +118,16 @@ public class TransactionBuilder
     ///     transaction's precondition arm: if it was <c>PRECOND_V2</c>, the built transaction uses <c>PRECOND_V2</c>
     ///     too, even when only time bounds (or nothing) are set. It replaces any preconditions set before, including
     ///     time bounds from an earlier <see cref="AddTimeBounds" /> call: set time bounds in
-    ///     <paramref name="preconditions" /> or call <see cref="AddTimeBounds" /> after this method. The builder keeps
-    ///     a reference to <paramref name="preconditions" /> until <see cref="Build" />, so changes made to it before
-    ///     <see cref="Build" /> reach the built transaction; <see cref="Build" /> gives the transaction its own copy, so
-    ///     changes made after it do not.
+    ///     <paramref name="preconditions" /> or call <see cref="AddTimeBounds" /> after this method, not both, since
+    ///     <see cref="AddTimeBounds" /> throws if time bounds are already set. The builder keeps a reference to
+    ///     <paramref name="preconditions" /> until <see cref="AddTimeBounds" /> or <see cref="Build" />, whichever comes
+    ///     first, so changes made to it before then reach the built transaction; after that the builder works on its
+    ///     own copy, and changes made to <paramref name="preconditions" /> no longer reach it.
     /// </remarks>
     public TransactionBuilder AddPreconditions(TransactionPreconditions preconditions)
     {
-        if (preconditions == null)
-        {
-            throw new ArgumentNullException(nameof(preconditions), "preconditions cannot be null");
-        }
-
-        _preconditions = preconditions;
+        _preconditions = preconditions ??
+                         throw new ArgumentNullException(nameof(preconditions), "preconditions cannot be null");
         return this;
     }
 
