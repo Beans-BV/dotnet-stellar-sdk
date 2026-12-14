@@ -27,3 +27,5 @@ jobs:
           working-directory: StellarDotnetSdk.Xdr/xdr-generator
       - name: Run generator snapshot tests
         run: bundle exec ruby -Itest test/generator_snapshot_test.rb
+      - name: Check the schemas match STELLAR_XDR_VERSION
+        run: ruby check_schemes_pin.rb

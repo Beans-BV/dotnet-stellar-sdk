@@ -1,0 +1,53 @@
+name: stellar-xdr Drift Check
+# Opens an issue when stellar/stellar-xdr publishes a release newer than the one our generated XDR comes from
+# (StellarDotnetSdk.Xdr/schemes/STELLAR_XDR_VERSION), so a protocol upgrade doesn't reach us from a changelog.
+on:
+  schedule:
+    - cron: '0 6 * * 1'
+  workflow_dispatch:
+permissions:
+  contents: read
+  issues: write
+jobs:
+  xdr_drift_check:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Compare with the newest stellar-xdr release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          pinned=$(tr -d '[:space:]' < StellarDotnetSdk.Xdr/schemes/STELLAR_XDR_VERSION)
+          if ! [[ "$pinned" =~ ^v[0-9]+(\.[0-9]+)*$ ]]; then
+            echo "::error::STELLAR_XDR_VERSION holds '$pinned', not a release tag such as v30.0"
+            exit 1
+          fi
+          echo "Generated from: $pinned"
+          # Pick the highest version newer than the pin, not the most recent release: a patch for an older
+          # protocol published after a newer one must not count. Pre-releases count (they give notice before
+          # the network votes), but rank below the final release of the same version, so v31.0-rc1 is newer
+          # than v30.0 and older than v31.0.
+          upstream=$(gh api --paginate repos/stellar/stellar-xdr/releases --jq '.[] | select(.draft | not) | .tag_name' |
+            jq -Rrn --arg pin "$pinned" '
+              def key: ltrimstr("v") | capture("^(?<n>[0-9]+(\\.[0-9]+)*)(?<s>.*)$")
+                | [(.n | split(".") | map(tonumber)), (if .s == "" then 1 else 0 end)];
+              ($pin | key) as $p | [inputs | select(key > $p)] | max_by(key) // empty')
+          if [ -z "$upstream" ]; then
+            echo "No stellar-xdr release is newer than $pinned"
+            exit 0
+          fi
+          echo "Newest upstream release: $upstream"
+          title="stellar-xdr $upstream is out (our XDR is generated from $pinned)"
+          # Closed issues count too: one closed without bumping the pin must not come back every Monday.
+          existing=$(gh issue list --state all --search "in:title \"stellar-xdr $upstream is out\"" --json number --jq '.[0].number // empty')
+          if [ -n "$existing" ]; then
+            echo "Already tracked in #$existing"
+            exit 0
+          fi
+          gh issue create --title "$title" --body "stellar/stellar-xdr published [$upstream](https://github.com/stellar/stellar-xdr/releases/tag/$upstream). Our generated XDR still comes from \`$pinned\`. Regenerate it as described in \`StellarDotnetSdk.Xdr/xdr-generator/README.md\` and update \`StellarDotnetSdk.Xdr/schemes/STELLAR_XDR_VERSION\`. Opened by the scheduled \`xdr_drift_check.yml\` workflow."
+          echo "::warning::stellar-xdr $upstream is newer than $pinned; opened an issue"
