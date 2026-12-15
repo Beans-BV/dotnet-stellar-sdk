@@ -330,23 +330,117 @@ public class PageTest
     }
 
     /// <summary>
-    ///     Verifies that a page stays bound to the client that fetched it: once that client is disposed (as a
-    ///     <see cref="Server" /> does with a client it created), NextPage throws instead of quietly following
-    ///     with a new, unauthenticated client.
+    ///     Verifies that a page whose client was disposed before paging on (as a <see cref="Server" /> does with a
+    ///     client it created) still pages, as it did in 17.0.0: NextPage follows the link with a new client instead
+    ///     of throwing <see cref="ObjectDisposedException" />, and the disposed client's handler sees no second
+    ///     request. Unlike 17.0.0, the request stays on the origin the page was fetched from: the link names another
+    ///     host over HTTPS, and the request reaches the loopback origin. The new client is the SDK's, so the test is
+    ///     inconclusive when 127.0.0.1 would go through a proxy.
     /// </summary>
     [TestMethod]
-    public async Task NextPage_AfterFetchingClientDisposed_ThrowsObjectDisposedException()
+    public async Task NextPage_AfterFetchingClientDisposed_FollowsOnOriginWithNewHttpClient()
     {
         // Arrange
+        using var loopback = new LoopbackHttpServer((_, stream, cancellationToken) =>
+            LoopbackHttpServer.WriteAsync(stream, OkResponse(PageJson), cancellationToken));
+        LoopbackProxy.SkipIfProxied(new Uri($"http://127.0.0.1:{loopback.Port}/"));
         var handler = new ScriptedHttpMessageHandler(ScriptedHttpMessageHandler.Ok(PageJson));
         var httpClient = new HttpClient(handler);
-        var link = new Link<Page<TransactionResponse>> { Href = SelfHref };
+        var link = new Link<Page<TransactionResponse>> { Href = $"http://127.0.0.1:{loopback.Port}/transactions" };
         var page = await link.Follow(httpClient);
         httpClient.Dispose();
 
-        // Act & Assert
-        await Assert.ThrowsExceptionAsync<ObjectDisposedException>(() => page.NextPage()!);
+        // Act
+        var nextPage = await page.NextPage()!;
+
+        // Assert
         Assert.AreEqual(1, handler.CallCount);
+        Assert.AreEqual("GET /transactions?cursor=200&limit=2&order=asc HTTP/1.1", loopback.Requests.Single());
+        Assert.IsNotNull(nextPage.Links);
+    }
+
+    /// <summary>
+    ///     Verifies that the fallback for a disposed client resolves a relative href against the origin the page was
+    ///     fetched from, as the fetching client does, instead of failing with the href parsed as a file URI (as
+    ///     <see cref="Link{TResponse}.Follow()" /> does on Unix). The new client is the SDK's, so the test is
+    ///     inconclusive when 127.0.0.1 would go through a proxy.
+    /// </summary>
+    [TestMethod]
+    public async Task NextPage_AfterFetchingClientDisposedWithRelativeHref_FollowsOnOrigin()
+    {
+        // Arrange
+        using var loopback = new LoopbackHttpServer((_, stream, cancellationToken) =>
+            LoopbackHttpServer.WriteAsync(stream, OkResponse(PageJson), cancellationToken));
+        LoopbackProxy.SkipIfProxied(new Uri($"http://127.0.0.1:{loopback.Port}/"));
+        var json = PageJsonWithLinks("/transactions?cursor=200", PrevHref);
+        var handler = new ScriptedHttpMessageHandler(ScriptedHttpMessageHandler.Ok(json));
+        var httpClient = new HttpClient(handler);
+        var link = new Link<Page<TransactionResponse>> { Href = $"http://127.0.0.1:{loopback.Port}/transactions" };
+        var page = await link.Follow(httpClient);
+        httpClient.Dispose();
+
+        // Act
+        var nextPage = await page.NextPage()!;
+
+        // Assert
+        Assert.AreEqual(1, handler.CallCount);
+        Assert.AreEqual("GET /transactions?cursor=200 HTTP/1.1", loopback.Requests.Single());
+        Assert.IsNotNull(nextPage.Links);
+    }
+
+    /// <summary>
+    ///     Verifies the case the fallback exists for: a page returned from a disposed <see cref="Server" /> that
+    ///     created its own client. That client is a <see cref="DefaultStellarSdkHttpClient" />, whose disposal names
+    ///     its own type rather than <see cref="HttpClient" />, so this pins the fallback's filter to the client's
+    ///     runtime type. The server's client uses the default proxy, so the test is inconclusive when 127.0.0.1 would
+    ///     go through a proxy.
+    /// </summary>
+    [TestMethod]
+    public async Task NextPage_AfterServerDisposed_FollowsOnOriginWithNewHttpClient()
+    {
+        // Arrange
+        using var loopback = new LoopbackHttpServer((_, stream, cancellationToken) =>
+            LoopbackHttpServer.WriteAsync(stream, OkResponse(PageJson), cancellationToken));
+        LoopbackProxy.SkipIfProxied(new Uri($"http://127.0.0.1:{loopback.Port}/"));
+        var server = new Server($"http://127.0.0.1:{loopback.Port}/", "bearer-token");
+        var page = await server.Transactions.Execute();
+        server.Dispose();
+
+        // Act
+        var nextPage = await page.NextPage()!;
+
+        // Assert
+        Assert.AreEqual(2, loopback.Requests.Count);
+        Assert.AreEqual("GET /transactions HTTP/1.1", loopback.Requests.First());
+        Assert.AreEqual("GET /transactions?cursor=200&limit=2&order=asc HTTP/1.1", loopback.Requests.Last());
+        Assert.IsNotNull(nextPage.Links);
+    }
+
+    /// <summary>
+    ///     Verifies that the fallback to a new client is only for the fetching client's own disposal: when the client
+    ///     is alive and something in its handler chain throws <see cref="ObjectDisposedException" />, NextPage
+    ///     surfaces that exception instead of sending the request again, without the client's configuration, to the
+    ///     link's href as it is.
+    /// </summary>
+    [TestMethod]
+    public async Task NextPage_HandlerThrowsObjectDisposedOnLiveClient_ThrowsWithoutFollowingWithNewHttpClient()
+    {
+        // Arrange
+        using var loopback = new LoopbackHttpServer((_, stream, cancellationToken) =>
+            LoopbackHttpServer.WriteAsync(stream, OkResponse(PageJson), cancellationToken));
+        var json = PageJsonWithLinks($"http://127.0.0.1:{loopback.Port}/transactions?cursor=200", PrevHref);
+        var handler = new ScriptedHttpMessageHandler(ScriptedHttpMessageHandler.Ok(json));
+        using var httpClient = new HttpClient(new ThrowDisposedAfterFirstHandler(handler));
+        var link = new Link<Page<TransactionResponse>> { Href = SelfHref };
+        var page = await link.Follow(httpClient);
+
+        // Act
+        var exception = await Assert.ThrowsExceptionAsync<ObjectDisposedException>(() => page.NextPage()!);
+
+        // Assert
+        Assert.AreEqual("TokenProvider", exception.ObjectName);
+        Assert.AreEqual(1, handler.CallCount);
+        Assert.AreEqual(0, loopback.Requests.Count);
     }
 
     /// <summary>
@@ -441,6 +535,27 @@ public class PageTest
         {
             await gate;
             return await base.SendAsync(request, cancellationToken);
+        }
+    }
+
+    /// <summary>
+    ///     Passes the first request on, then throws <see cref="ObjectDisposedException" /> for a disposed component
+    ///     other than the client, as a disposed token provider or resilience pipeline in the chain would.
+    /// </summary>
+    private sealed class ThrowDisposedAfterFirstHandler(HttpMessageHandler innerHandler)
+        : DelegatingHandler(innerHandler)
+    {
+        private int _calls;
+
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request,
+            CancellationToken cancellationToken)
+        {
+            if (Interlocked.Increment(ref _calls) > 1)
+            {
+                throw new ObjectDisposedException("TokenProvider");
+            }
+
+            return base.SendAsync(request, cancellationToken);
         }
     }
 }

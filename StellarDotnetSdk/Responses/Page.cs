@@ -1,4 +1,5 @@
-﻿using System.Collections.Generic;
+﻿using System;
+using System.Collections.Generic;
 using System.Text.Json.Serialization;
 using System.Threading.Tasks;
 
@@ -50,13 +51,11 @@ public sealed class Page<T> : Response
     ///     server is followed by the client's handler as for any other request, with the client's default headers
     ///     other than <c>Authorization</c>, which the .NET handlers drop on a redirect; give the client a handler
     ///     with <c>AllowAutoRedirect = false</c> to refuse redirects. A page the SDK did not fetch (for example, one
-    ///     you deserialized yourself) is followed with a new client, to the href as it is.
+    ///     you deserialized yourself) is followed with a new client, to the href as it is. A page whose client has
+    ///     been disposed (a <see cref="Server" /> disposes a client it created when it is disposed) is followed with
+    ///     a new client too, still to the scheme, host and port it was fetched from, but without the client's
+    ///     authentication, headers and resilience pipeline, so page through before disposing the client.
     /// </remarks>
-    /// <exception cref="System.ObjectDisposedException">
-    ///     Thrown by the returned task when the client that fetched this page has been disposed. A
-    ///     <see cref="Server" /> disposes a client it created when it is disposed, so page through before
-    ///     disposing it, or before disposing a client you passed to it or to <c>Link.Follow</c>.
-    /// </exception>
     /// <exception cref="Exceptions.ClientProtocolException">
     ///     Thrown by the returned task when the response body is empty, or holds the JSON literal <c>null</c>.
     /// </exception>
@@ -74,7 +73,25 @@ public sealed class Page<T> : Response
 
         return HttpClient is null || RequestUri is null
             ? link.Follow()
-            : link.FollowOnOrigin(HttpClient, RequestUri);
+            : FollowWithFetchingClient(link, HttpClient, RequestUri);
+    }
+
+    private static async Task<Page<T>> FollowWithFetchingClient(Link<Page<T>> link,
+        System.Net.Http.HttpClient httpClient, Uri origin)
+    {
+        try
+        {
+            return await link.FollowOnOrigin(httpClient, origin).ConfigureAwait(false);
+        }
+        catch (ObjectDisposedException ex) when (ex.ObjectName == httpClient.GetType().FullName)
+        {
+            // The caller disposed the client before paging on (for example, a page returned from a using block around
+            // its Server). Page on with a new client, still pinned to the origin, rather than break that code in a
+            // patch release (see docs/release-policy.md, "Behavioral breaks"). The filter matches only the client's
+            // own disposal, which names its runtime type, so a disposed component in its handler chain surfaces
+            // instead of the request going out again without the client's configuration. Remove in 18.0.0.
+            return await link.FollowOnOrigin(new System.Net.Http.HttpClient(), origin).ConfigureAwait(false);
+        }
     }
 
     /// <summary>
