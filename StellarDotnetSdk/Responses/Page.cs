@@ -1,4 +1,5 @@
-﻿using System.Collections.Generic;
+﻿using System;
+using System.Collections.Generic;
 using System.Text.Json.Serialization;
 using System.Threading.Tasks;
 
@@ -50,13 +51,11 @@ public sealed class Page<T> : Response
     ///     server is followed by the client's handler as for any other request, with the client's default headers
     ///     other than <c>Authorization</c>, which the .NET handlers drop on a redirect; give the client a handler
     ///     with <c>AllowAutoRedirect = false</c> to refuse redirects. A page the SDK did not fetch (for example, one
-    ///     you deserialized yourself) is followed with a new client, to the href as it is.
+    ///     you deserialized yourself) is followed with a new client, to the href as it is. A page whose client has
+    ///     been disposed (a <see cref="Server" /> disposes a client it created when it is disposed) is followed with
+    ///     a new client too, still to the scheme, host and port it was fetched from, but without the client's
+    ///     authentication, headers and resilience pipeline, so page through before disposing the client.
     /// </remarks>
-    /// <exception cref="System.ObjectDisposedException">
-    ///     Thrown by the returned task when the client that fetched this page has been disposed. A
-    ///     <see cref="Server" /> disposes a client it created when it is disposed, so page through before
-    ///     disposing it, or before disposing a client you passed to it or to <c>Link.Follow</c>.
-    /// </exception>
     /// <exception cref="Exceptions.ClientProtocolException">
     ///     Thrown by the returned task when the response body is empty, or holds the JSON literal <c>null</c>.
     /// </exception>
@@ -74,7 +73,51 @@ public sealed class Page<T> : Response
 
         return HttpClient is null || RequestUri is null
             ? link.Follow()
-            : link.FollowOnOrigin(HttpClient, RequestUri);
+            : FollowWithFetchingClient(link, HttpClient, RequestUri);
+    }
+
+    private static async Task<Page<T>> FollowWithFetchingClient(Link<Page<T>> link,
+        System.Net.Http.HttpClient httpClient, Uri origin)
+    {
+        try
+        {
+            return await link.FollowOnOrigin(httpClient, origin).ConfigureAwait(false);
+        }
+        catch (ObjectDisposedException) when (IsDisposed(httpClient))
+        {
+            // The caller disposed the client before paging on (for example, a page returned from a using block around
+            // its Server). Page on with a new client, still pinned to the origin, rather than break that code in a
+            // patch release: a behavioral break ships in a patch only with a fallback, which the next major removes.
+            // The filter asks the client itself rather than matching the exception's ObjectName, which names only a
+            // type: a handler that calls another, disposed HttpClient throws with the same name, and that failure
+            // must surface instead of the request going out again without the client's configuration. Remove in
+            // 18.0.0 (https://github.com/Beans-BV/dotnet-stellar-sdk/issues/302).
+            return await link.FollowOnOrigin(new System.Net.Http.HttpClient(), origin).ConfigureAwait(false);
+        }
+    }
+
+    /// <summary>
+    ///     Whether <paramref name="httpClient" /> itself has been disposed. HttpClient has no public flag for it, but
+    ///     its <see cref="System.Net.Http.HttpClient.Timeout" /> setter checks disposal before it checks whether a
+    ///     request has been sent (writing back the current value passes its range check): it throws
+    ///     <see cref="ObjectDisposedException" /> on a disposed client and <see cref="InvalidOperationException" /> on
+    ///     one that has sent a request, as the client that fetched a page has, so the write never takes effect.
+    /// </summary>
+    private static bool IsDisposed(System.Net.Http.HttpClient httpClient)
+    {
+        try
+        {
+            httpClient.Timeout = httpClient.Timeout;
+            return false;
+        }
+        catch (ObjectDisposedException)
+        {
+            return true;
+        }
+        catch (InvalidOperationException)
+        {
+            return false;
+        }
     }
 
     /// <summary>
