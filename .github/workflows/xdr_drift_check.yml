@@ -29,15 +29,14 @@ jobs:
           fi
           echo "Generated from: $pinned"
           # Pick the highest version newer than the pin, not the most recent release: a patch for an older
-          # protocol published after a newer one must not count. Pre-releases count (they give notice before
-          # the network votes), but rank below the final release of the same version, so v31.0-rc1 is newer
-          # than v30.0 and older than v31.0. Pre-releases of one version (v31.0-rc1, v31.0-rc2) share a key; the API
-          # lists releases newest first and max_by keeps the last of equal keys, so reverse first to keep the newest.
-          upstream=$(gh api --paginate repos/stellar/stellar-xdr/releases --jq '.[] | select(.draft | not) | .tag_name' |
+          # protocol published after a newer one must not count. Pre-releases are skipped: the pin must be a final
+          # release (see above and check_schemes_pin.rb), and stellar-xdr has never published one. A tag with a
+          # suffix still ranks below the plain tag of the same version.
+          upstream=$(gh api --paginate repos/stellar/stellar-xdr/releases --jq '.[] | select((.draft or .prerelease) | not) | .tag_name' |
             jq -Rrn --arg pin "$pinned" '
               def key: ltrimstr("v") | capture("^(?<n>[0-9]+(\\.[0-9]+)*)(?<s>.*)$")
                 | [(.n | split(".") | map(tonumber)), (if .s == "" then 1 else 0 end)];
-              ($pin | key) as $p | [inputs | select(key > $p)] | reverse | max_by(key) // empty')
+              ($pin | key) as $p | [inputs | select(key > $p)] | max_by(key) // empty')
           if [ -z "$upstream" ]; then
             echo "No stellar-xdr release is newer than $pinned"
             exit 0
@@ -45,7 +44,8 @@ jobs:
           echo "Newest upstream release: $upstream"
           title="stellar-xdr $upstream is out (our XDR is generated from $pinned)"
           # Closed issues count too: one closed without bumping the pin must not come back every Monday.
-          # The search is fuzzy (an issue for v31.0-rc1 matches a search for v31.0), so match the title prefix exactly.
+          # The search is fuzzy (it also returns titles that only share words with the query), so match the title
+          # prefix exactly.
           existing=$(gh issue list --state all --search "in:title \"stellar-xdr $upstream is out\"" --limit 100 --json number,title |
             jq -r --arg prefix "stellar-xdr $upstream is out " 'map(select(.title | startswith($prefix))) | .[0].number // empty')
           if [ -n "$existing" ]; then
