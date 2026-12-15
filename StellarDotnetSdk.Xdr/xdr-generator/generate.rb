@@ -16,8 +16,8 @@ directives = PreprocessorCheck.find_directives(schemes)
 unless directives.empty?
   abort <<~MSG
     Preprocessor directives found in the XDR schemas. xdrgen has no preprocessor
-    and cannot parse them; strip the feature-gated blocks by hand (see README.md,
-    "Updating XDR schemas"):
+    and cannot parse them. Copy the schemas from the stellar-xdr `curr` branch,
+    which has the feature-gated blocks removed (see README.md, "Updating XDR schemas"):
       #{directives.join("\n  ")}
   MSG
 end
