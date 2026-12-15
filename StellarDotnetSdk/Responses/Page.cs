@@ -87,10 +87,11 @@ public sealed class Page<T> : Response
         {
             // The caller disposed the client before paging on (for example, a page returned from a using block around
             // its Server). Page on with a new client, still pinned to the origin, rather than break that code in a
-            // patch release (see docs/release-policy.md, "Behavioral breaks"). The filter asks the client itself
-            // rather than matching the exception's ObjectName, which names only a type: a handler that calls another,
-            // disposed HttpClient throws with the same name, and that failure must surface instead of the request
-            // going out again without the client's configuration. Remove in 18.0.0.
+            // patch release: a behavioral break ships in a patch only with a fallback, which the next major removes.
+            // The filter asks the client itself rather than matching the exception's ObjectName, which names only a
+            // type: a handler that calls another, disposed HttpClient throws with the same name, and that failure
+            // must surface instead of the request going out again without the client's configuration. Remove in
+            // 18.0.0 (https://github.com/Beans-BV/dotnet-stellar-sdk/issues/302).
             return await link.FollowOnOrigin(new System.Net.Http.HttpClient(), origin).ConfigureAwait(false);
         }
     }
