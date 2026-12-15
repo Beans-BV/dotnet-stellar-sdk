@@ -1197,7 +1197,9 @@ public class KycService : IDisposable
             : authority.LastIndexOf(':');
         var host = hostEnd <= 0 ? authority : authority.Substring(0, hostEnd);
 
-        // Uri reads anything after an IPv6 literal's ']' other than a port ("[::1]x") as part of the path.
+        // Before .NET 11, Uri reads anything after an IPv6 literal's ']' other than a port ("[::1]x") as part of the
+        // path, so its Host is "[::1]". .NET 11 rejects such a URL before this check, but apps on .NET 10 and earlier
+        // still reach it, so the guard is still needed.
         if (hostEnd > 0 && hostEnd < authority.Length && authority[hostEnd] != ':')
         {
             return false;
