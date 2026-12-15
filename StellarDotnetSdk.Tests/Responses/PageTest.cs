@@ -444,6 +444,37 @@ public class PageTest
     }
 
     /// <summary>
+    ///     Verifies that the fallback asks the fetching client whether it is disposed rather than matching the
+    ///     exception's ObjectName: a live plain <see cref="HttpClient" /> whose handler calls another, disposed
+    ///     <see cref="HttpClient" /> (as a token handler with its own client would) gets an
+    ///     <see cref="ObjectDisposedException" /> naming <c>System.Net.Http.HttpClient</c>, the same name the fetching
+    ///     client's own disposal gives, and NextPage must surface it instead of sending the request again without the
+    ///     client's configuration.
+    /// </summary>
+    [TestMethod]
+    public async Task NextPage_HandlerUsesOtherDisposedHttpClient_ThrowsWithoutFollowingWithNewHttpClient()
+    {
+        // Arrange
+        using var loopback = new LoopbackHttpServer((_, stream, cancellationToken) =>
+            LoopbackHttpServer.WriteAsync(stream, OkResponse(PageJson), cancellationToken));
+        var json = PageJsonWithLinks($"http://127.0.0.1:{loopback.Port}/transactions?cursor=200", PrevHref);
+        var handler = new ScriptedHttpMessageHandler(ScriptedHttpMessageHandler.Ok(json));
+        var tokenClient = new HttpClient();
+        tokenClient.Dispose();
+        using var httpClient = new HttpClient(new UseClientAfterFirstHandler(handler, tokenClient));
+        var link = new Link<Page<TransactionResponse>> { Href = SelfHref };
+        var page = await link.Follow(httpClient);
+
+        // Act
+        var exception = await Assert.ThrowsExceptionAsync<ObjectDisposedException>(() => page.NextPage()!);
+
+        // Assert
+        Assert.AreEqual(typeof(HttpClient).FullName, exception.ObjectName);
+        Assert.AreEqual(1, handler.CallCount);
+        Assert.AreEqual(0, loopback.Requests.Count);
+    }
+
+    /// <summary>
     ///     Verifies that a page the SDK did not fetch (here, deserialized directly) has no client to reuse and
     ///     still follows its link, as it is, with a new client: the request reaches the loopback server the link
     ///     names, over a real <see cref="HttpClient" />. The SDK creates that client, so the test cannot turn its
@@ -556,6 +587,27 @@ public class PageTest
             }
 
             return base.SendAsync(request, cancellationToken);
+        }
+    }
+
+    /// <summary>
+    ///     Passes the first request on, then calls <paramref name="otherClient" /> before passing each later one on,
+    ///     as a handler that fetches a token with its own client would.
+    /// </summary>
+    private sealed class UseClientAfterFirstHandler(HttpMessageHandler innerHandler, HttpClient otherClient)
+        : DelegatingHandler(innerHandler)
+    {
+        private int _calls;
+
+        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request,
+            CancellationToken cancellationToken)
+        {
+            if (Interlocked.Increment(ref _calls) > 1)
+            {
+                await otherClient.GetStringAsync("http://127.0.0.1:1/token", cancellationToken);
+            }
+
+            return await base.SendAsync(request, cancellationToken);
         }
     }
 }
