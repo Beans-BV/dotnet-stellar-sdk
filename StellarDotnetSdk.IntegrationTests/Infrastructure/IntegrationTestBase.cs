@@ -1,4 +1,5 @@
 using System;
+using System.Net;
 using System.Net.Http;
 using System.Threading.Tasks;
 using NUnit.Framework;
@@ -54,8 +55,8 @@ public abstract class IntegrationTestBase
     {
         Network.UseTestNetwork();
         // Give the main client a per-request timeout so a stalled Horizon call fails fast instead of
-        // hanging on HttpClient's ~100s default. The Friendbot client keeps the default — its own
-        // retry/Inconclusive path handles slow funding, and a timeout would throw past it.
+        // hanging on HttpClient's ~100s default. The Friendbot client keeps the default, to leave slow
+        // funding time to finish; FundWithRetryAsync reports a timeout as Inconclusive.
         _horizonHttp = new DefaultStellarSdkHttpClient(TestnetConfig.HorizonToken)
         {
             Timeout = TestnetConfig.HttpRequestTimeout,
@@ -74,7 +75,8 @@ public abstract class IntegrationTestBase
 
     /// <summary>
     ///     Generates a fresh random keypair and funds it via the Testnet Friendbot.
-    ///     Retries on transient errors (up to 4 attempts: an initial try plus 3 retries with 1s/3s/9s backoff).
+    ///     Retries on transient errors (up to 4 attempts: an initial try plus 3 retries with 1s/3s/9s backoff),
+    ///     except a request timeout. Reports <see cref="Assert.Inconclusive(string)" /> when funding still fails.
     /// </summary>
     protected async Task<KeyPair> CreateFundedAccountAsync()
     {
@@ -86,7 +88,8 @@ public abstract class IntegrationTestBase
     /// <summary>
     ///     True for errors that indicate backend/network trouble (per-request timeout, connection
     ///     failure, 429/5xx status) rather than an SDK regression. Horizon and Stellar RPC share the
-    ///     same response handling, so the classification applies to both. Callers retry these and,
+    ///     same response handling, so the classification applies to both; Horizon transaction submission
+    ///     throws its own exceptions for 504 and other 5xx. Callers retry these and,
     ///     when sustained, map them to <see cref="Assert.Inconclusive(string)" /> per the suite's
     ///     flakiness policy. Other HTTP status errors (4xx) stay hard failures — they indicate a
     ///     malformed request, not flake.
@@ -97,7 +100,15 @@ public abstract class IntegrationTestBase
             or HttpRequestException
             or ServiceUnavailableException
             or TooManyRequestsException
-            or HttpResponseException { StatusCode: >= 500 };
+            or HttpResponseException { StatusCode: >= 500 }
+            or SubmitTransactionTimeoutResponseException
+            or SubmitTransactionUnknownResponseException { Code: >= HttpStatusCode.InternalServerError };
+    }
+
+    /// <summary>The most recent ledger Horizon has ingested.</summary>
+    protected async Task<LedgerResponse> GetLatestLedgerAsync()
+    {
+        return (await Server.Ledgers.Order(OrderDirection.DESC).Limit(1).Execute()).Records[0];
     }
 
     /// <summary>
@@ -138,7 +149,8 @@ public abstract class IntegrationTestBase
 
         // One initial attempt, then one retry after each backoff delay (BackoffDelays.Length + 1 total).
         var totalAttempts = BackoffDelays.Length + 1;
-        for (var attempt = 0; attempt < totalAttempts; attempt++)
+        var attempt = 0;
+        while (attempt < totalAttempts)
         {
             // Server-advised Retry-After for this attempt, if the failure carried one.
             TimeSpan? retryAfter = null;
@@ -156,27 +168,37 @@ public abstract class IntegrationTestBase
                     $"Friendbot did not return a transaction hash for {accountId}. " +
                     $"Status={response.Status}, Title={response.Title}, Detail={response.Detail}");
             }
-            catch (TooManyRequestsException ex)
+            catch (HttpResponseException ex) when (ex.StatusCode == 400 && attempt > 0)
             {
-                lastException = ex;
-                retryAfter = ex.RetryAfterDelay;
+                // An earlier attempt failed in transit but did fund the account: Friendbot answers 400 for
+                // an account it has already funded.
+                return;
             }
-            catch (ServiceUnavailableException ex)
+            catch (TaskCanceledException ex)
             {
+                // Each timeout takes HttpClient's ~100s default, so retrying could use up the CI job's time.
                 lastException = ex;
-                retryAfter = ex.RetryAfterDelay;
+                attempt++;
+                break;
             }
-            catch (HttpRequestException ex) // transient network error
+            catch (Exception ex) when (IsTransientBackendError(ex))
             {
                 lastException = ex;
+                retryAfter = ex switch
+                {
+                    TooManyRequestsException tooMany => tooMany.RetryAfterDelay,
+                    ServiceUnavailableException unavailable => unavailable.RetryAfterDelay,
+                    _ => null,
+                };
             }
 
+            attempt++;
             // Sleep before the next attempt, but not after the final one.
-            if (attempt < BackoffDelays.Length)
+            if (attempt < totalAttempts)
             {
                 // Honor the server-advised Retry-After when present (RFC 7231), clamped to
                 // MaxRetryDelay; otherwise fall back to the fixed exponential backoff.
-                var backoff = BackoffDelays[attempt];
+                var backoff = BackoffDelays[attempt - 1];
                 var delay = retryAfter is { } ra && ra > backoff
                     ? ra < MaxRetryDelay ? ra : MaxRetryDelay
                     : backoff;
@@ -185,7 +207,7 @@ public abstract class IntegrationTestBase
         }
 
         Assert.Inconclusive(
-            $"Friendbot funding failed after {totalAttempts} attempts for {accountId}. " +
+            $"Friendbot funding failed after {attempt} attempt(s) for {accountId}. " +
             $"This is likely a Testnet rate-limit or outage, not an SDK regression. " +
             $"Last error: {lastException?.Message}");
     }

@@ -16,7 +16,7 @@ public class PathPaymentStrictReceiveTests : OperationsTestBase
     [Test]
     public async Task PathPaymentStrictReceive_DeliversExactDestinationAmount()
     {
-        var asset = await SetUpXlmToAssetMarketAsync();
+        var asset = (await SetUpXlmToAssetMarketAsync()).Asset;
         // The destination and sender are independent; fund them concurrently.
         var accounts = await Task.WhenAll(CreateFundedAccountAsync(), CreateFundedAccountAsync());
         var destination = accounts[0];
