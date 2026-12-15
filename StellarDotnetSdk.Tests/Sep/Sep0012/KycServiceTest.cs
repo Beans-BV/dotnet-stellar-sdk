@@ -165,12 +165,19 @@ public class KycServiceTest
     [DataRow("http://0x7f.1/sep12", DisplayName = "hex IPv4")]
     [DataRow("http://2130706433/sep12", DisplayName = "integer IPv4")]
     [DataRow("http://127.1/sep12", DisplayName = "short IPv4")]
-    [DataRow("http://[::1]x/sep12", DisplayName = "text after an IPv6 literal (path before .NET 11, rejected from .NET 11)")]
     public void Constructor_WithHttpForNonLoopbackHost_ThrowsArgumentException(string address)
     {
         var ex = Assert.ThrowsException<ArgumentException>(() => new KycService(address, new HttpClient()));
 
-        AssertRejectedAsNotHttps(ex, address);
+        StringAssert.Contains(ex.Message, "must use https");
+    }
+
+    [TestMethod]
+    public void Constructor_WithTextAfterIpv6Literal_ThrowsArgumentException()
+    {
+        var ex = Assert.ThrowsException<ArgumentException>(() => new KycService("http://[::1]x/sep12", new HttpClient()));
+
+        StringAssert.Contains(ex.Message, ExpectedErrorForTextAfterIpv6Literal);
     }
 
     [TestMethod]
@@ -1465,7 +1472,6 @@ WEB_AUTH_ENDPOINT=""https://example.com/auth""
     [DataRow("http://0x7f.1/callback", DisplayName = "hex IPv4")]
     [DataRow("http://2130706433/callback", DisplayName = "integer IPv4")]
     [DataRow("http://127.1/callback", DisplayName = "short IPv4")]
-    [DataRow("http://[::1]x/callback", DisplayName = "text after an IPv6 literal (path before .NET 11, rejected from .NET 11)")]
     public async Task PutCustomerCallbackAsync_WithHttpForNonLoopbackHost_ThrowsArgumentException(string url)
     {
         var (service, handler) = CreateService("");
@@ -1473,25 +1479,30 @@ WEB_AUTH_ENDPOINT=""https://example.com/auth""
         var ex = await AssertThrowsAsync<ArgumentException>(() =>
             service.PutCustomerCallbackAsync(new PutCustomerCallbackRequest { Jwt = Jwt, Url = url }));
 
-        AssertRejectedAsNotHttps(ex, url);
+        StringAssert.Contains(ex.Message, "must use https");
+        Assert.AreEqual(0, handler.Requests.Count);
+    }
+
+    [TestMethod]
+    public async Task PutCustomerCallbackAsync_WithTextAfterIpv6Literal_ThrowsArgumentException()
+    {
+        var (service, handler) = CreateService("");
+
+        var ex = await AssertThrowsAsync<ArgumentException>(() =>
+            service.PutCustomerCallbackAsync(
+                new PutCustomerCallbackRequest { Jwt = Jwt, Url = "http://[::1]x/callback" }));
+
+        StringAssert.Contains(ex.Message, ExpectedErrorForTextAfterIpv6Literal);
         Assert.AreEqual(0, handler.Requests.Count);
     }
 
     /// <summary>
-    ///     Asserts that <paramref name="url" /> was refused by the https rule. The one exception is
-    ///     <c>http://[::1]x/...</c> on .NET 11 and later: .NET 10 and earlier read the text after the IPv6 literal as
-    ///     path and reach the https rule, while .NET 11's <see cref="Uri" /> rejects the URL outright, so there it
-    ///     must hit the absolute-URL check instead. Every other row must reach the https rule on every runtime, so
-    ///     a runtime whose <see cref="Uri" /> starts rejecting one of them fails here instead of silently no longer
-    ///     exercising the loopback check.
+    ///     The error for <c>http://[::1]x/...</c>, which depends on the runtime. .NET 10 and earlier read the text after
+    ///     the IPv6 literal as path, so the URL parses and only the loopback check (which looks at the host as
+    ///     written) keeps it off the http exemption. .NET 11's <see cref="Uri" /> rejects the URL outright.
     /// </summary>
-    private static void AssertRejectedAsNotHttps(ArgumentException ex, string url)
-    {
-        var expected = url.Contains("]x") && Environment.Version.Major >= 11
-            ? "must be an absolute http(s) URL"
-            : "must use https";
-        StringAssert.Contains(ex.Message, expected);
-    }
+    private static string ExpectedErrorForTextAfterIpv6Literal =>
+        Environment.Version.Major >= 11 ? "must be an absolute http(s) URL" : "must use https";
 
     [TestMethod]
     [DataRow("http://localhost:8000/callback")]
