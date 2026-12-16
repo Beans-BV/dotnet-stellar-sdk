@@ -9,8 +9,8 @@ We don't release on a fixed schedule. Patches go out when fixes are ready, minor
 We follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html). In practice:
 
 - **Patch** (`17.0.x`): bug fixes and security fixes that don't need you to change your code or recompile. A fix that makes the SDK do what its docs already say is a patch, even when the old behavior was observable.
-- **Minor** (`17.x.0`): anything additive. New APIs, new SEP clients, new optional parameters, new `[Obsolete]` markers, and support for a new Stellar protocol (see [Protocol support](#protocol-support)), including the new enum members and `ScAddress` subclasses a protocol brings.
-- **Major** (`x.0.0`): a change that makes existing code fail to compile or behave differently in a way you'd have to react to: removing or changing a public API, dropping a target framework, or a change to an existing XDR type that upstream forces on us.
+- **Minor** (`17.x.0`): anything additive. New APIs, new SEP clients, new overloads of existing methods, new `[Obsolete]` markers, and support for a new Stellar protocol (see [Protocol support](#protocol-support)), including the new enum members and `ScAddress` subclasses a protocol brings.
+- **Major** (`x.0.0`): a change that makes existing code fail to compile, fail at runtime without a recompile, or behave differently in a way you'd have to react to: removing or changing a public API (including adding a parameter to an existing method, even an optional one, since code compiled against the old signature then throws `MissingMethodException`), dropping a target framework, or a change to an existing XDR type that upstream forces on us.
 
 ### Breaking changes we can't avoid: upstream XDR
 
