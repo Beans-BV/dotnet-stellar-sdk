@@ -56,7 +56,7 @@ We ship three target frameworks today:
 |------------------|----------------|
 | `net10.0` | The current .NET LTS. Gets the newest crypto backend (NSec 26.x) and the full API. .NET 11 and later apps use this assembly too. |
 | `net8.0` | The previous .NET LTS. .NET 8 reached end of support on 2026-11-10, so this one is on its way out (see [the plan for `net8.0`](#the-plan-for-net80)). |
-| `netstandard2.1` | Unity (Unity 6 and 2022.3), Tizen and other runtimes that can't load a `net8.0`+ assembly. Microsoft's guidance doesn't call for it anymore, and we know that: we keep it on purpose for Unity, so please don't "clean it up". |
+| `netstandard2.1` | Unity (Unity 6 and 2022.3), Tizen and other runtimes that can't load a `net8.0`+ assembly. Microsoft's guidance doesn't call for it anymore, and we know that: we keep it on purpose for Unity, so please don't "clean it up". On Unity 2022.3, code that initializes SDK types with C# `required` members doesn't compile with the bundled compiler (see the [README](https://github.com/Beans-BV/dotnet-stellar-sdk/blob/main/README.md#tfm-specific-api-notes)). |
 
 NuGet picks the nearest match for your app. The [README](https://github.com/Beans-BV/dotnet-stellar-sdk/blob/main/README.md#platform-support) lists the small API differences between the assemblies.
 
