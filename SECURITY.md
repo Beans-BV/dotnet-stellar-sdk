@@ -6,10 +6,11 @@ Only the latest release line gets security fixes. We ship them as a patch on the
 and we don't backport them to older majors. See the [release and support policy](docs/release-policy.md) for the
 details.
 
-| Version             | Supported          |
-|---------------------|--------------------|
-| 17.x (latest minor) | :white_check_mark: |
-| < 17.0              | :x:                |
+| Version                           | Supported          |
+|-----------------------------------|--------------------|
+| Latest minor of the current major | :white_check_mark: |
+| Older minors of the current major | :x:                |
+| Older majors                      | :x:                |
 
 ## Reporting a Vulnerability
 
