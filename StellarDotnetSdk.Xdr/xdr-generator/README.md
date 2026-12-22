@@ -37,10 +37,10 @@ Copy from `curr`, not from the tag itself. The tag still has its feature-gated b
 
 ```bash
 git clone https://github.com/stellar/stellar-xdr.git && cd stellar-xdr
-tag=v30.0
+tag=<tag>
 git log origin/curr --format='%H %s' --grep="Generate from main ($(git rev-parse --short=7 "$tag^{commit}"))"
-# 579a90b2654e3811e8b672e128a5e094c7325b27 Generate from main (4f524bb)
-git checkout --detach 579a90b2654e3811e8b672e128a5e094c7325b27
+# For v30.0 this prints: 579a90b2654e3811e8b672e128a5e094c7325b27 Generate from main (4f524bb)
+git checkout --detach <commit>
 cp *.x <sdk>/StellarDotnetSdk.Xdr/schemes/
 ```
 
@@ -57,7 +57,7 @@ ruby check_schemes_pin.rb
 
 Upstream wraps unreleased or test-only definitions in C preprocessor blocks such as `#ifdef CAP_0084_MUXED_CONTRACT` or `#ifdef TEST_FEATURE`. xdrgen has no preprocessor and fails with an unhelpful parse error on a directive, and simply un-wrapping a gated block would ship types that are not part of the protocol. `curr` already has every gated block removed: the block's `#ifdef`/`#endif` lines and everything between them, including the leading `,` that a gated enum member carries inside its block.
 
-If a tag has no generated `curr` commit, check out the tag itself in the stellar-xdr clone (`git checkout --detach v30.0`) and strip its files with the stripper `check_schemes_pin.rb` uses:
+If a tag has no generated `curr` commit, check out the tag itself in the stellar-xdr clone (`git checkout --detach <tag>`) and strip its files with the stripper `check_schemes_pin.rb` uses:
 
 ```bash
 cd <sdk>/StellarDotnetSdk.Xdr/xdr-generator
