@@ -160,6 +160,66 @@ public class LedgerEntryChangeTest
             decodedKey.Account.PublicKey);
     }
 
+    /// <summary>
+    ///     Verifies that a LEDGER_ENTRY_STATE change whose v1 extension has no sponsor deserializes with a null
+    ///     SponsoringId instead of throwing NullReferenceException. Input is the pre-image of a trustline entry taken
+    ///     from pubnet transaction 65ce16557e8a5b119db24e3ec67a0a3b28ac5075e32086c03ae1d90219fb88b1.
+    /// </summary>
+    [TestMethod]
+    public void FromXdrBase64_LedgerEntryStateWithV1ExtensionWithoutSponsor_SponsoringIdIsNull()
+    {
+        // Arrange
+        const string change =
+            "AAAAAwPnO74AAAABAAAAALPujGdsVBJSBxWA0Rpe5htne/qrM14kksTD08BZ+offAAAAAlNUQVJEVVNUAAAAAAAAAACetoGrvOujea9ERvctnWgd259IfiAcinMCntrxEZ07fgAAt7iMAUTSf/////////8AAAABAAAAAAAAAAEAAAAAAAAAAA==";
+
+        // Act
+        var decodedLedgerEntryChange = LedgerEntries.LedgerEntryChange.FromXdrBase64(change);
+
+        // Assert
+        Assert.IsInstanceOfType(decodedLedgerEntryChange, typeof(LedgerEntryState));
+        var stateLedger = (LedgerEntryState)decodedLedgerEntryChange;
+        Assert.IsNotNull(stateLedger.State.LedgerExtensionV1);
+        Assert.IsNull(stateLedger.State.LedgerExtensionV1.SponsoringId);
+    }
+
+    /// <summary>
+    ///     Verifies that a v1 extension with a sponsor still resolves the sponsor account ID.
+    /// </summary>
+    [TestMethod]
+    public void FromXdrBase64_LedgerEntryWithV1ExtensionSponsor_SponsoringIdIsDecoded()
+    {
+        // Arrange
+        var sponsor = KeyPair.Random();
+        var xdrLedgerEntry = CreateDummyLedgerEntry();
+        xdrLedgerEntry.Ext = new XdrLedgerEntry.LedgerEntryExt
+        {
+            Discriminant = 1,
+            V1 = new StellarDotnetSdk.Xdr.LedgerEntryExtensionV1
+            {
+                SponsoringID = new SponsorshipDescriptor
+                {
+                    InnerValue = new AccountID(sponsor.XdrPublicKey),
+                },
+                Ext = new StellarDotnetSdk.Xdr.LedgerEntryExtensionV1.LedgerEntryExtensionV1Ext
+                {
+                    Discriminant = 0,
+                },
+            },
+        };
+        var os = new XdrDataOutputStream();
+        XdrLedgerEntry.Encode(os, xdrLedgerEntry);
+        var xdrBase64 = Convert.ToBase64String(os.ToArray());
+
+        // Act
+        var decodedXdr = XdrLedgerEntry.Decode(new XdrDataInputStream(Convert.FromBase64String(xdrBase64)));
+        var decodedLedgerEntry = LedgerEntries.LedgerEntry.FromXdr(decodedXdr);
+
+        // Assert
+        Assert.IsNotNull(decodedLedgerEntry.LedgerExtensionV1);
+        Assert.IsNotNull(decodedLedgerEntry.LedgerExtensionV1.SponsoringId);
+        Assert.AreEqual(sponsor.AccountId, decodedLedgerEntry.LedgerExtensionV1.SponsoringId.AccountId);
+    }
+
     private static void AssertEqualLedgerDataEntries(DataEntry xdrEntry, LedgerEntryData entry)
     {
         CollectionAssert.AreEqual(xdrEntry.AccountID.InnerValue.Ed25519.InnerValue,
