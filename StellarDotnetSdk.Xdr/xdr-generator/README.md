@@ -31,21 +31,44 @@ This reads `StellarDotnetSdk.Xdr/schemes/*.x` and writes `.cs` files into `Stell
 
 ## Updating XDR schemas
 
-Replace the `.x` files in `StellarDotnetSdk.Xdr/schemes/` with the new versions from [stellar/stellar-xdr](https://github.com/stellar/stellar-xdr), then regenerate.
+Pick the [stellar/stellar-xdr](https://github.com/stellar/stellar-xdr) release tag (e.g. `v30.0`) that matches the protocol the network runs; `main` usually carries staging work for the next protocol. Then copy the `.x` files from upstream's `curr` branch, at the commit generated from that tag, into `StellarDotnetSdk.Xdr/schemes/`, and regenerate.
 
-Copy from a release tag (e.g. `v28.0`) that matches the protocol the network runs, not from `main`: `main` usually carries staging work for the next protocol.
+Copy from `curr`, not from the tag itself. The tag still has its feature-gated blocks (see below), which xdrgen cannot parse. Upstream's `generate.yml` rebuilds `curr` from `main` with all feature gates off when `main` is pushed, and names the `main` commit in the message (`Generate from main (4f524bb)`), so the commit for a tag is the one that names the tag's commit. Not every `main` commit gets one; if the `git log` below prints nothing, see [Feature-gated blocks](#feature-gated-blocks).
 
-### Strip feature-gated blocks by hand
+```bash
+git clone https://github.com/stellar/stellar-xdr.git && cd stellar-xdr
+tag=<tag>
+git log origin/curr --format='%H %s' --grep="Generate from main ($(git rev-parse --short=7 "$tag^{commit}"))"
+# For v30.0 this prints: 579a90b2654e3811e8b672e128a5e094c7325b27 Generate from main (4f524bb)
+git checkout --detach <commit>
+cp *.x <sdk>/StellarDotnetSdk.Xdr/schemes/
+```
 
-Upstream wraps unreleased or test-only definitions in C preprocessor blocks such as `#ifdef CAP_0084_MUXED_CONTRACT` or `#ifdef TEST_FEATURE`. xdrgen has no preprocessor and fails with an unhelpful parse error on a directive, and simply un-wrapping a gated block would ship types that are not part of the protocol. When copying the files:
+Then write the tag into `StellarDotnetSdk.Xdr/schemes/STELLAR_XDR_VERSION` and check that the schemas match it:
 
-1. Delete every gated block completely, including its `#ifdef`/`#endif` lines and everything between them.
-2. Inside enums, a gated member usually brings its own leading `,` inside the block (`#ifdef X` / `,` / `MEMBER = 5` / `#endif`); that comma goes with the block. Leave the preceding member without a trailing comma.
-3. Diff the result against the upstream tag: the stripped blocks must be the only differences.
+```bash
+cd <sdk>/StellarDotnetSdk.Xdr/xdr-generator
+ruby check_schemes_pin.rb
+```
+
+`check_schemes_pin.rb` clones the tag, strips its feature-gated blocks itself and compares the result with `schemes/*.x`, file by file. The XDR Generator Tests workflow runs it on every pull request, so the schemas and the version file cannot drift apart. The scheduled `xdr_drift_check.yml` workflow compares the version file with the newest stellar-xdr release every Monday and opens an issue when upstream has moved on.
+
+### Feature-gated blocks
+
+Upstream wraps unreleased or test-only definitions in C preprocessor blocks such as `#ifdef CAP_0084_MUXED_CONTRACT` or `#ifdef TEST_FEATURE`. xdrgen has no preprocessor and fails with an unhelpful parse error on a directive, and simply un-wrapping a gated block would ship types that are not part of the protocol. `curr` already has every gated block removed: the block's `#ifdef`/`#endif` lines and everything between them, including the leading `,` that a gated enum member carries inside its block.
+
+If a tag has no generated `curr` commit, check out the tag itself in the stellar-xdr clone (`git checkout --detach <tag>`) and strip its files with the stripper `check_schemes_pin.rb` uses:
+
+```bash
+cd <sdk>/StellarDotnetSdk.Xdr/xdr-generator
+ruby -r./generator/feature_gates -e 'ARGV.each { |f| File.binwrite(File.join("../schemes", File.basename(f)), FeatureGates.strip(File.binread(f), f)) }' <stellar-xdr>/*.x
+```
+
+The stripper only understands `#ifdef`, `#ifndef`, `#else` and `#endif` (upstream has only used `#ifdef` and `#endif` so far) and fails on any other directive rather than guess.
 
 `generate.rb` refuses to run, and the snapshot suite fails (`test_schemes_have_no_preprocessor_directives`), if any `schemes/*.x` still contains a preprocessor directive.
 
-For v30.0 the only stripped block is the `TEST_FEATURE` block in `Stellar-types.x` (`struct TestNextType`). (v28.0 also gated CAP-84 behind `CAP_0084_MUXED_CONTRACT`; v30.0 ungates it.)
+For v30.0 the only gated block is the `TEST_FEATURE` block in `Stellar-types.x` (`struct TestNextType`). (v28.0 also gated CAP-84 behind `CAP_0084_MUXED_CONTRACT`; v30.0 ungates it.)
 
 ### String typedefs keep their raw bytes
 
@@ -73,10 +96,12 @@ UPDATE_SNAPSHOTS=1 bundle exec ruby -Itest test/generator_snapshot_test.rb
 xdr-generator/
   generate.sh / generate.bat    # Shell wrappers
   generate.rb                   # Entry point
+  check_schemes_pin.rb          # Checks schemes/*.x against STELLAR_XDR_VERSION
   Gemfile                       # Ruby dependencies (xdrgen gem)
   generator/
     generator.rb                # C# code generator
     preprocessor_check.rb       # Rejects #ifdef blocks left in schemes/*.x
+    feature_gates.rb            # Strips upstream #ifdef blocks (used by check_schemes_pin.rb)
     templates/
       XdrDataInputStream.erb    # Binary input stream template
       XdrDataOutputStream.erb   # Binary output stream template

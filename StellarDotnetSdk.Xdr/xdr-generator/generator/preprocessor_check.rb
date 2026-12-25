@@ -1,8 +1,9 @@
 # xdrgen has no C preprocessor: its parser rejects a schema that still holds an
 # #ifdef block with a bare parse error that names neither the file nor the
 # directive. Upstream gated blocks (e.g. CAP_0084_MUXED_CONTRACT, TEST_FEATURE)
-# must be stripped by hand when copying the .x files (see README.md, "Updating
-# XDR schemas"); this check reports every leftover directive by file and line.
+# are already removed on the stellar-xdr `curr` branch we copy from (see
+# README.md, "Updating XDR schemas"); this check reports every leftover
+# directive by file and line, e.g. from .x files copied from a tag or `main`.
 module PreprocessorCheck
   # Any directive name, not only the conditional ones: xdrgen rejects them all.
   # A %-prefixed line (e.g. %#include) is passed through by xdrgen and never

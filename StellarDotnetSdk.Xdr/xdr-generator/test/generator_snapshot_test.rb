@@ -5,6 +5,7 @@ require "tmpdir"
 require "xdrgen"
 require_relative "../generator/generator"
 require_relative "../generator/preprocessor_check"
+require_relative "../generator/feature_gates"
 
 # Match the 4-space indentation used in C# files
 Xdrgen::OutputFile.send(:remove_const, :SPACES_PER_INDENT)
@@ -32,7 +33,7 @@ class GeneratorSnapshotTest < Minitest::Test
     directives = PreprocessorCheck.find_directives(schemes)
     assert_empty directives, <<~MSG
       xdrgen has no preprocessor and cannot parse these feature-gated blocks.
-      Strip them by hand (see README.md, "Updating XDR schemas"):
+      Copy the schemas from the stellar-xdr `curr` branch instead (see README.md, "Updating XDR schemas"):
       #{directives.join("\n")}
     MSG
   end
@@ -80,6 +81,72 @@ class GeneratorSnapshotTest < Minitest::Test
                     "#{path}:4: #error unsupported", "#{path}:5: #line 7",
                     "#{path}:6: #elifdef CAP_0084_MUXED_CONTRACT"],
                    PreprocessorCheck.find_directives([path])
+    end
+  end
+
+  # The shape upstream uses: a gated enum member carries its own leading comma,
+  # and a gated struct sits between ordinary definitions.
+  def test_feature_gates_strip_removes_ifdef_blocks_with_their_directives
+    input = <<~XDR
+      %#include "xdr/Stellar-types.h"
+      enum E
+      {
+          A = 0
+      #ifdef CAP_0084_MUXED_CONTRACT
+          ,
+          B = 1
+      #endif
+      };
+      #ifdef TEST_FEATURE
+      struct TestNextType
+      {
+          int32 value;
+      };
+      #endif
+      typedef int Foo;
+    XDR
+
+    assert_equal <<~XDR, FeatureGates.strip(input)
+      %#include "xdr/Stellar-types.h"
+      enum E
+      {
+          A = 0
+      };
+      typedef int Foo;
+    XDR
+  end
+
+  def test_feature_gates_strip_keeps_ifndef_and_else_branches
+    input = <<~XDR
+      #ifdef X
+      typedef int Gated;
+      #else
+      typedef int Fallback;
+        #ifndef Y
+      typedef int Kept;
+        #endif
+      #endif
+      #ifdef X
+        #ifndef Y
+      typedef int InsideDroppedBlock;
+        #else
+      typedef int AlsoInsideDroppedBlock;
+        #endif
+      #endif
+    XDR
+
+    assert_equal "typedef int Fallback;\ntypedef int Kept;\n", FeatureGates.strip(input)
+  end
+
+  def test_feature_gates_strip_leaves_text_without_directives_unchanged
+    input = "%#include \"a.h\"\r\ntypedef int Foo; // #ifdef in a comment\n\nstruct S { int a; };"
+    assert_equal input, FeatureGates.strip(input)
+  end
+
+  def test_feature_gates_strip_rejects_what_it_cannot_evaluate
+    ["#if defined(X)\n#endif\n", "#ifdef X\n#elif Y\n#endif\n", "#define X\n", "#ifdef X\n", "#endif\n", "#else\n"]
+      .each do |input|
+      assert_raises(FeatureGates::UnsupportedDirective, input.inspect) { FeatureGates.strip(input, "t.x") }
     end
   end
 

@@ -349,8 +349,9 @@ public class Protocol28Test
 
     /// <summary>
     ///     stellar-xdr gates a <c>TEST_FEATURE</c> type behind an <c>#ifdef</c> that is not part of any protocol.
-    ///     The generator has no preprocessor, so it is stripped from the schemas by hand and may not reach the
-    ///     generated code. (CAP-84, gated in v28.0, is ungated in v30.0; see <see cref="Protocol30Test" />.)
+    ///     The generator has no preprocessor, so the schemas come from upstream's <c>curr</c> branch, which has
+    ///     the block stripped, and it may not reach the generated code. (CAP-84, gated in v28.0, is ungated in
+    ///     v30.0; see <see cref="Protocol30Test" />.)
     /// </summary>
     [TestMethod]
     public void XdrGeneratedCode_ContainsNoFeatureGatedDefinitions()
