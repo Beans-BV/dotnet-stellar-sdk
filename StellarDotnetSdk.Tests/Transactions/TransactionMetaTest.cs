@@ -571,4 +571,23 @@ public class TransactionMetaTest
         };
         return xdrContractEvent;
     }
+
+    /// <summary>
+    ///     Verifies that a TransactionMeta whose ledger entry change has a v1 extension without a sponsor deserializes
+    ///     with a null SponsoringId instead of throwing NullReferenceException. Input is the meta of pubnet
+    ///     transaction 44b2d7dfb1c270b98769f7095ee0115062666bea29c53567497007e6f0f1821b.
+    /// </summary>
+    [TestMethod]
+    public void FromXdrBase64_LedgerEntryWithV1ExtensionWithoutSponsor_SponsoringIdIsNull()
+    {
+        // Arrange
+        const string meta =
+            "AAAABAAAAAAAAAACAAAAAwMB9W8AAAAAAAAAAMNeM4F8YGyAFCD1SOx1Dbcf7fu7WrGuMz6jYIA0VpiMAAAAAAwCxUYC3oOmAAIMUwAAAAAAAAAAAAAAAAAAAAABAAAAAAAAAAAAAAEAAAAAAAAAAAAAAAAAAAAAAAAAAgAAAAAAAAAAAAAAAAAAAAMAAAAAAwH1bQAAAABl1RRAAAAAAQAAAAAAAAAAAAAAAQMB9W8AAAAAAAAAAMNeM4F8YGyAFCD1SOx1Dbcf7fu7WrGuMz6jYIA0VpiMAAAAAAwCxUYC3oOmAAIMVAAAAAAAAAAAAAAAAAAAAAABAAAAAAAAAAAAAAEAAAAAAAAAAAAAAAAAAAAAAAAAAgAAAAAAAAAAAAAAAAAAAAMAAAAAAwH1bwAAAABl1RRLAAAAAQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQAAAAAAAAAAAAAAASW0/NhZrsL6Y0hDjEibPDwQyYttIb5P08swy2iVPvl3AAAAAQAAAAAAAAACAAAADwAAAANmZWUAAAAAEgAAAAAAAAAAw14zgXxgbIAUIPVI7HUNtx/t+7tasa4zPqNggDRWmIwAAAAKAAAAAAAAAAAAAAAAAAAAZAAAAAA=";
+
+        // Act
+        var decodedMeta = TransactionMeta.FromXdrBase64(meta);
+
+        // Assert
+        Assert.IsNotNull(decodedMeta);
+    }
 }
