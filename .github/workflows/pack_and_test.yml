@@ -30,6 +30,12 @@ jobs:
         uses: actions/setup-dotnet@v4
         with:
           global-json-file: global.json
+          # global.json still selects the 10.0 SDK. The others are installed for their runtimes: 8.0 for the net8.0 and
+          # netstandard2.1 test steps (don't rely on the runner image's copy, .NET 8 is out of support), and 11.0 for
+          # the .NET 11 test step.
+          dotnet-version: |
+            8.0.x
+            11.0.x
       - name: Restore
         run: dotnet restore stellar-dotnet-sdk.sln
       - name: Build all target frameworks
@@ -41,6 +47,16 @@ jobs:
       - name: Pack
         run: dotnet pack stellar-dotnet-sdk.sln --configuration Release --no-build --output ${{env.NuGetDirectory}}
       - name: Run unit tests (net10.0)
+        run: dotnet test StellarDotnetSdk.Tests/StellarDotnetSdk.Tests.csproj --configuration Release --no-build --framework net10.0
+      # We don't ship a net11.0 asset: .NET 11 apps get the net10.0 one, so run that build on the .NET 11 runtime.
+      # LatestMajor takes the newest released runtime on the runner: without 11 the tests would pass on 10, and once
+      # the image has a newer major they would run on that. TestRuntimeTest fails the step in both cases, because it
+      # asserts that the test host's runtime major is EXPECTED_RUNTIME_MAJOR. Keep the variable on this step only (the
+      # other legs would fail on it), and don't drop it: unset, the test is skipped and the step passes unchecked.
+      - name: Run unit tests (net10.0 on the .NET 11 runtime)
+        env:
+          DOTNET_ROLL_FORWARD: LatestMajor
+          EXPECTED_RUNTIME_MAJOR: 11
         run: dotnet test StellarDotnetSdk.Tests/StellarDotnetSdk.Tests.csproj --configuration Release --no-build --framework net10.0
       - name: Run unit tests (net8.0)
         run: dotnet test StellarDotnetSdk.Tests/StellarDotnetSdk.Tests.csproj --configuration Release --no-build --framework net8.0
