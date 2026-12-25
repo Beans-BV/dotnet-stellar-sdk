@@ -45,8 +45,8 @@ public static class TestnetConfig
     ///     Per-request HTTP timeout for the main Horizon <c>Server</c> and the Stellar RPC client.
     ///     The SDK's default client sets no timeout (HttpClient's ~100s default), so a stalled call
     ///     would hang far past a fixture's budget; this caps each request. Env override is in seconds.
-    ///     Deliberately NOT applied to the Friendbot funding client, which has its own retry/Inconclusive
-    ///     path (a timeout there would throw past it).
+    ///     Deliberately NOT applied to the Friendbot funding client, which keeps the ~100s default to leave
+    ///     slow funding time to finish (a timeout there is reported Inconclusive, without a retry).
     /// </summary>
     public static TimeSpan HttpRequestTimeout =>
         TimeSpan.FromSeconds(EnvInt("INTEGRATION_HTTP_TIMEOUT_SECONDS", 45));
