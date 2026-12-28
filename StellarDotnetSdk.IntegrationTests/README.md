@@ -35,10 +35,17 @@ separate from the main client.
 Friendbot occasionally returns 429s. `IntegrationTestBase.CreateFundedAccountAsync` makes an
 initial attempt plus up to 3 backoff retries (1s/3s/9s, honoring a server `Retry-After` when
 present) before reporting the test as `Inconclusive` — that signals a Testnet outage or
-rate-limit, not an SDK regression.
+rate-limit, not an SDK regression. 5xx responses are retried the same way; a request timeout is
+reported `Inconclusive` without a retry. `OperationsTestBase.SubmitAsync` also reports a timeout,
+429 or 5xx from Horizon as `Inconclusive`, while a rejected transaction still fails the test.
 
 ## Testnet resets
 
 Stellar Testnet is reset roughly quarterly. These tests are resilient by design: every test
-generates its own keypair and funds it via Friendbot, so nothing on-chain is shared between
-tests or runs.
+that needs accounts generates its own keypairs and funds them via Friendbot, so nothing on-chain
+is shared between runs. The exception within a run is the read-only Horizon query fixtures (DEX, claimable
+balances, liquidity pools, effects): each provisions one scenario in `[OneTimeSetUp]` and queries
+it from several tests. The scenario is still built fresh on every run from fresh accounts, so
+assertions about it can be exact. Tests that read data they did not create (latest ledgers and
+their headers, fee stats, health, assets with a common code) assert only what holds for any such
+data: shape, invariants and, for ledger headers, lossless XDR round trips.
