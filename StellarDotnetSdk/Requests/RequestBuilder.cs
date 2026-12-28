@@ -102,10 +102,10 @@ public class RequestBuilder<T> : IRequestBuilder<T> where T : class
 
         if (!string.IsNullOrEmpty(defaultSegment))
         {
-            SetSegments(defaultSegment);
+            // Not escaped: some default paths have more than one segment, for example "paths/strict-send".
+            _segments.Add(defaultSegment);
         }
 
-        _segmentsAdded = false; //Allow overwriting segments
         HttpClient = httpClient;
     }
 
@@ -197,16 +197,35 @@ public class RequestBuilder<T> : IRequestBuilder<T> where T : class
     }
 
     /// <summary>
-    ///     Sets the URL path segments for this request, replacing any default segment.
+    ///     Sets the URL path segments for this request, replacing any default segment. Each value is escaped, so it
+    ///     always stays one segment of the path.
     /// </summary>
-    /// <param name="segments">The path segments to set.</param>
+    /// <param name="segments">The unescaped path segments to set.</param>
     /// <returns>The current <see cref="RequestBuilder{T}" /> instance.</returns>
+    /// <exception cref="ArgumentException">
+    ///     Thrown if a segment is null, empty or whitespace, or is <c>.</c> or <c>..</c>.
+    /// </exception>
     /// <exception cref="Exception">Thrown if segments have already been added.</exception>
     protected RequestBuilder<T> SetSegments(params string[] segments)
     {
         if (_segmentsAdded)
         {
             throw new Exception("URL segments have been already added.");
+        }
+
+        foreach (var segment in segments)
+        {
+            if (string.IsNullOrWhiteSpace(segment))
+            {
+                throw new ArgumentException("An ID in the URL path cannot be null, empty or whitespace.",
+                    nameof(segments));
+            }
+
+            // Escaping does not change these two, and Uri resolves them against the segments before them.
+            if (segment is "." or "..")
+            {
+                throw new ArgumentException($"\"{segment}\" is not a valid ID in the URL path.", nameof(segments));
+            }
         }
 
         _segmentsAdded = true;
@@ -216,7 +235,7 @@ public class RequestBuilder<T> : IRequestBuilder<T> where T : class
 
         foreach (var segment in segments)
         {
-            _segments.Add(segment);
+            _segments.Add(System.Uri.EscapeDataString(segment));
         }
 
         return this;
