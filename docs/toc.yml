@@ -8,5 +8,7 @@
   homepage: tutorials/index.md
 - name: MAUI compatibility
   href: maui-compatibility.md
+- name: Release policy
+  href: release-policy.md
 - name: Github
   href: https://github.com/Beans-BV/dotnet-stellar-sdk

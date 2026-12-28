@@ -6,6 +6,19 @@ All notable changes to this project are documented here. The format is based on
 
 ## [Unreleased]
 
+### Added
+
+- A [release and support policy](docs/release-policy.md): what counts as a major, minor and patch, protocol
+  support in minor releases before the Mainnet vote, which target frameworks we ship and when one is dropped,
+  and which versions get fixes ([#264](https://github.com/Beans-BV/dotnet-stellar-sdk/issues/264)).
+
+### Deprecated
+
+- The `net8.0` target. .NET 8 reached end of support on 2026-11-10. 17.x keeps shipping `net8.0`, and it is
+  removed in 18.0.0, after which .NET 8 and .NET 9 apps resolve the `netstandard2.1` assembly (SEP-9 date fields
+  become `string?` and synchronous `HttpClient.Send` throws instead of retrying). Move to .NET 10 to keep the
+  `net10.0` assembly ([#264](https://github.com/Beans-BV/dotnet-stellar-sdk/issues/264)).
+
 ### Fixed
 
 - `Page<T>.NextPage()` and `PreviousPage()` followed the `next`/`prev` link with a new, unconfigured
