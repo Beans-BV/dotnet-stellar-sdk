@@ -57,6 +57,24 @@ public class ClaimableBalanceDeserializerTest
     }
 
     /// <summary>
+    ///     Verifies that a ClaimableBalanceResponse without last_modified_time is rejected: Horizon always sends the
+    ///     property, so only a null reads as the default timestamp.
+    /// </summary>
+    [TestMethod]
+    public void Deserialize_WithMissingLastModifiedTime_ThrowsJsonException()
+    {
+        // Arrange
+        var json = Utils.ReadTestDataWithoutProperty("claimableBalance.json", "last_modified_time");
+
+        // Act
+        var exception = Assert.ThrowsException<JsonException>(() =>
+            JsonSerializer.Deserialize<ClaimableBalanceResponse>(json, JsonOptions.DefaultOptions));
+
+        // Assert
+        StringAssert.Contains(exception.Message, "last_modified_time");
+    }
+
+    /// <summary>
     ///     Verifies that ClaimableBalanceResponse can be serialized and deserialized correctly (round-trip).
     /// </summary>
     [TestMethod]

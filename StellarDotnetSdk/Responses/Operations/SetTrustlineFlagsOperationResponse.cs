@@ -37,15 +37,15 @@ public class SetTrustlineFlagsOperationResponse : OperationResponse
     public required string Trustor { get; init; }
 
     /// <summary>
-    ///     Array of flag names to clear (e.g., ["authorized", "clawback_enabled"]), or <c>null</c> when the operation
-    ///     clears no flags. Horizon misspells the maintain-liabilities flag as "authorized_to_maintain_liabilites".
+    ///     Array of flag names to clear (e.g., ["authorized", "authorized_to_maintain_liabilites"]), or <c>null</c> when
+    ///     the operation clears no flags. "liabilites" is Horizon's own misspelling, so compare against it as is.
     /// </summary>
     [JsonPropertyName("clear_flags_s")]
     public string[]? ClearFlags { get; init; }
 
     /// <summary>
-    ///     Array of flag names to set (e.g., ["authorized", "clawback_enabled"]), or <c>null</c> when the operation
-    ///     sets no flags.
+    ///     Array of flag names to set (e.g., ["authorized_to_maintain_liabilites"]), or <c>null</c> when the operation
+    ///     sets no flags. "liabilites" is Horizon's own misspelling, so compare against it as is.
     /// </summary>
     [JsonPropertyName("set_flags_s")]
     public string[]? SetFlags { get; init; }

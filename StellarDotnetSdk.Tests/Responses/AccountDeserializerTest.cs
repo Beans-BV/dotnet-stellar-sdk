@@ -59,6 +59,24 @@ public class AccountDeserializerTest
     }
 
     /// <summary>
+    ///     Verifies that an AccountResponse without last_modified_time is rejected: Horizon always sends the
+    ///     property, so only a null reads as the default timestamp.
+    /// </summary>
+    [TestMethod]
+    public void Deserialize_WithMissingLastModifiedTime_ThrowsJsonException()
+    {
+        // Arrange
+        var json = Utils.ReadTestDataWithoutProperty("account.json", "last_modified_time");
+
+        // Act
+        var exception = Assert.ThrowsException<JsonException>(() =>
+            JsonSerializer.Deserialize<AccountResponse>(json, JsonOptions.DefaultOptions));
+
+        // Assert
+        StringAssert.Contains(exception.Message, "last_modified_time");
+    }
+
+    /// <summary>
     ///     Verifies that Account throws exception when accessing KeyPair with unknown account ID type.
     /// </summary>
     [TestMethod]

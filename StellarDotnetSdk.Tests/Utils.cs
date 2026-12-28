@@ -134,13 +134,14 @@ public static class Utils
     }
 
     /// <summary>
-    ///     Reads a JSON data file, located as in <see cref="GetTestDataPath" />, with one of its top-level properties set
-    ///     to <paramref name="value" />.
+    ///     Reads a JSON data file, located as in <see cref="GetTestDataPath" />, with one of its existing top-level
+    ///     properties set to <paramref name="value" />.
     /// </summary>
     public static string ReadTestDataWithProperty(string jsonFilePath, string propertyName, JsonNode? value,
         [CallerFilePath] string testFilePath = "")
     {
-        var node = JsonNode.Parse(File.ReadAllText(GetTestDataPath(jsonFilePath, testFilePath)))!;
+        var node = JsonNode.Parse(File.ReadAllText(GetTestDataPath(jsonFilePath, testFilePath)))!.AsObject();
+        Assert.IsTrue(node.ContainsKey(propertyName), $"{jsonFilePath} has no property {propertyName}.");
         node[propertyName] = value;
         return node.ToJsonString();
     }
