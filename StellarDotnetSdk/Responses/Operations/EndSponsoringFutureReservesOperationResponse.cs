@@ -14,10 +14,11 @@ public class EndSponsoringFutureReservesOperationResponse : OperationResponse
     public override int TypeId => 17;
 
     /// <summary>
-    ///     The account that initiated the sponsorship with begin_sponsoring_future_reserves.
+    ///     The account that initiated the sponsorship with begin_sponsoring_future_reserves, or <c>null</c> when the
+    ///     transaction failed.
     /// </summary>
     [JsonPropertyName("begin_sponsor")]
-    public required string BeginSponsor { get; init; }
+    public string? BeginSponsor { get; init; }
 
     /// <summary>
     ///     The muxed account representation of the sponsoring account, if applicable.

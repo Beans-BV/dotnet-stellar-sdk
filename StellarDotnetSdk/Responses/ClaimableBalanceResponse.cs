@@ -1,5 +1,6 @@
 using System;
 using System.Text.Json.Serialization;
+using StellarDotnetSdk.Converters;
 using StellarDotnetSdk.Responses.Operations;
 
 namespace StellarDotnetSdk.Responses;
@@ -50,9 +51,12 @@ public sealed class ClaimableBalanceResponse : Response
     public required long LastModifiedLedger { get; init; }
 
     /// <summary>
-    ///     The time this claimable balance was last modified.
+    ///     The time this claimable balance was last modified, or <c>default(DateTimeOffset)</c> (0001-01-01) when
+    ///     Horizon sends <c>null</c>, which it does when that ledger is outside the history it retains.
+    ///     Compare against <c>default</c> before using the value. This property becomes nullable in 18.0.0.
     /// </summary>
     [JsonPropertyName("last_modified_time")]
+    [JsonConverter(typeof(NullAsDefaultDateTimeOffsetJsonConverter))]
     public required DateTimeOffset LastModifiedTime { get; init; }
 
     /// <summary>

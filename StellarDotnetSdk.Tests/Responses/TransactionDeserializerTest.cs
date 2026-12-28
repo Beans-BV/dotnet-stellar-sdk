@@ -1,6 +1,7 @@
 using System;
 using System.IO;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using StellarDotnetSdk.Converters;
 using StellarDotnetSdk.Memos;
@@ -30,6 +31,31 @@ public class TransactionDeserializerTest
         // Assert
         Assert.IsNotNull(transaction);
         AssertTransaction(transaction);
+    }
+
+    /// <summary>
+    ///     Verifies that a transaction with ledger bounds but no time bounds, for which Horizon leaves "timebounds" out
+    ///     of the preconditions, round-trips with null TimeBounds and its ledger bounds under the "ledgerbounds" key.
+    /// </summary>
+    [TestMethod]
+    public void SerializeDeserialize_WithLedgerBoundsOnlyPreconditions_RoundTripsCorrectly()
+    {
+        // Arrange
+        // The preconditions of mainnet transaction 2696cb22c41fd425d1585e6bb5a839f542280e2cba4d33d4b61138bd54ce5d30.
+        var json = Utils.ReadTestDataWithProperty("transaction.json", "preconditions",
+            JsonNode.Parse("""{"ledgerbounds":{"min_ledger":0,"max_ledger":66132448}}"""));
+        var transaction = JsonSerializer.Deserialize<TransactionResponse>(json, JsonOptions.DefaultOptions);
+
+        // Act
+        var serialized = JsonSerializer.Serialize(transaction, JsonOptions.DefaultOptions);
+        var back = JsonSerializer.Deserialize<TransactionResponse>(serialized, JsonOptions.DefaultOptions);
+
+        // Assert
+        Assert.IsNotNull(JsonNode.Parse(serialized)!["preconditions"]!["ledgerbounds"]);
+        Assert.IsNotNull(back?.Preconditions?.LedgerBounds);
+        Assert.IsNull(back.Preconditions.TimeBounds);
+        Assert.AreEqual(0L, back.Preconditions.LedgerBounds.MinLedger);
+        Assert.AreEqual(66132448L, back.Preconditions.LedgerBounds.MaxLedger);
     }
 
     /// <summary>
@@ -112,6 +138,7 @@ public class TransactionDeserializerTest
             "j1qYwX38FLr5EukGEbb870cdz5CEH4l6cyyka5b9gZ76QKTFMjSMTNrrn+C/V5UlRLQDTPKM3VaTolKy5zgxAg==",
             transaction.Signatures[0]);
         Assert.IsNotNull(transaction.Preconditions);
+        Assert.IsNotNull(transaction.Preconditions.TimeBounds);
         Assert.AreEqual(0L, transaction.Preconditions.TimeBounds.MinTime);
         Assert.AreEqual(1755193576L, transaction.Preconditions.TimeBounds.MaxTime);
 
@@ -179,6 +206,7 @@ public class TransactionDeserializerTest
             "VkD5DAbJVnlJqKmK0Ov9IOoZrPpUXP9ISWeptRP3ptUUE7g6In/kTly3L/yPtKptrdjcIqJEkMzRT+vy6FE5Dg==",
             transaction.Signatures[0]);
         Assert.IsNotNull(transaction.Preconditions);
+        Assert.IsNotNull(transaction.Preconditions.TimeBounds);
         Assert.AreEqual(0L, transaction.Preconditions.TimeBounds.MinTime);
         Assert.IsNull(transaction.Preconditions.TimeBounds.MaxTime);
     }

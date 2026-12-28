@@ -1,5 +1,6 @@
 ﻿using System.IO;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using StellarDotnetSdk.Assets;
 using StellarDotnetSdk.Converters;
@@ -51,6 +52,38 @@ public class InvokeHostFunctionOperationResponseTest
         // Assert
         Assert.IsNotNull(back);
         AssertData(back);
+    }
+
+    /// <summary>
+    ///     Verifies that a balance change with only one side, which Horizon sends for a burn (no "to") or a mint (no
+    ///     "from"), round-trips with the other side null.
+    /// </summary>
+    [TestMethod]
+    [DataRow("burn", "from")]
+    [DataRow("mint", "to")]
+    public void SerializeDeserialize_WithOneSidedBalanceChange_RoundTripsNullSide(string type, string presentSide)
+    {
+        // Arrange
+        const string address = "GDHZRVK55XGZEDO4KCPNPD5NX2RYG4HYERD3CVOZTYZJFNYKPWHD4UWH";
+        var json = Utils.ReadTestDataWithProperty("invokeHostFunction.json", "asset_balance_changes", new JsonArray(
+            JsonNode.Parse(
+                $$"""{"asset_type":"native","type":"{{type}}","{{presentSide}}":"{{address}}","amount":"0.6328695"}""")));
+        var instance = JsonSerializer.Deserialize<OperationResponse>(json, JsonOptions.DefaultOptions);
+
+        // Act
+        var serialized = JsonSerializer.Serialize(instance, JsonOptions.DefaultOptions);
+        var back = JsonSerializer.Deserialize<OperationResponse>(serialized, JsonOptions.DefaultOptions);
+
+        // Assert
+        var operation = back as InvokeHostFunctionOperationResponse;
+        Assert.IsNotNull(operation);
+        Assert.IsNotNull(operation.AssetBalanceChanges);
+        Assert.AreEqual(1, operation.AssetBalanceChanges.Length);
+        var balanceChange = operation.AssetBalanceChanges[0];
+        Assert.AreEqual(type, balanceChange.Type);
+        Assert.AreEqual(presentSide == "from" ? address : null, balanceChange.From);
+        Assert.AreEqual(presentSide == "to" ? address : null, balanceChange.To);
+        Assert.AreEqual("0.6328695", balanceChange.Amount);
     }
 
     private static void AssertData(OperationResponse operationResponse)

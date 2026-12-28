@@ -32,6 +32,50 @@ public class SetTrustlineFlagsOperationResponseTest
         AssertTestSetTrustlineFlagsData(back);
     }
 
+    /// <summary>
+    ///     Verifies that an operation that only sets flags, which Horizon sends without "clear_flags_s", round-trips with
+    ///     null ClearFlags.
+    /// </summary>
+    [TestMethod]
+    public void SerializeDeserialize_WithOnlySetFlags_RoundTripsNullClearFlags()
+    {
+        // Arrange
+        var json = Utils.ReadTestDataWithoutProperty("setTrustlineFlags.json", "clear_flags_s");
+        var instance = JsonSerializer.Deserialize<OperationResponse>(json, JsonOptions.DefaultOptions);
+
+        // Act
+        var serialized = JsonSerializer.Serialize(instance, JsonOptions.DefaultOptions);
+        var back = JsonSerializer.Deserialize<OperationResponse>(serialized, JsonOptions.DefaultOptions);
+
+        // Assert
+        var operation = back as SetTrustlineFlagsOperationResponse;
+        Assert.IsNotNull(operation);
+        Assert.IsNull(operation.ClearFlags);
+        CollectionAssert.AreEqual(new[] { "authorized" }, operation.SetFlags);
+    }
+
+    /// <summary>
+    ///     Verifies that an operation that only clears flags, which Horizon sends without "set_flags_s", round-trips with
+    ///     null SetFlags.
+    /// </summary>
+    [TestMethod]
+    public void SerializeDeserialize_WithOnlyClearFlags_RoundTripsNullSetFlags()
+    {
+        // Arrange
+        var json = Utils.ReadTestDataWithoutProperty("setTrustlineFlags.json", "set_flags_s");
+        var instance = JsonSerializer.Deserialize<OperationResponse>(json, JsonOptions.DefaultOptions);
+
+        // Act
+        var serialized = JsonSerializer.Serialize(instance, JsonOptions.DefaultOptions);
+        var back = JsonSerializer.Deserialize<OperationResponse>(serialized, JsonOptions.DefaultOptions);
+
+        // Assert
+        var operation = back as SetTrustlineFlagsOperationResponse;
+        Assert.IsNotNull(operation);
+        Assert.IsNull(operation.SetFlags);
+        CollectionAssert.AreEqual(new[] { "authorized_to_maintain_liabilites" }, operation.ClearFlags);
+    }
+
     private static void AssertTestSetTrustlineFlagsData(OperationResponse instance)
     {
         Assert.IsTrue(instance is SetTrustlineFlagsOperationResponse);
@@ -41,7 +85,9 @@ public class SetTrustlineFlagsOperationResponseTest
         Assert.AreEqual("EUR", operation.AssetCode);
         Assert.AreEqual("GDIROJW2YHMSFZJJ4R5XWWNUVND5I45YEWS5DSFKXCHMADZ5V374U2LM", operation.AssetIssuer);
         Assert.AreEqual("GTRUSTORYHMSFZJJ4R5XWWNUVND5I45YEWS5DSFKXCHMADZ5V374U2LM", operation.Trustor);
+        Assert.IsNotNull(operation.SetFlags);
+        Assert.IsNotNull(operation.ClearFlags);
         Assert.AreEqual("authorized", operation.SetFlags[0]);
-        Assert.AreEqual("authorized_to_maintain_liabilities", operation.ClearFlags[0]);
+        Assert.AreEqual("authorized_to_maintain_liabilites", operation.ClearFlags[0]);
     }
 }

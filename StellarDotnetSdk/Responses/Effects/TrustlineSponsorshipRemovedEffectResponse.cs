@@ -12,10 +12,11 @@ public sealed class TrustlineSponsorshipRemovedEffectResponse : EffectResponse
     public override int TypeId => 65;
 
     /// <summary>
-    ///     The asset that was sponsored (in canonical form: "code:issuer" or "native").
+    ///     The asset that was sponsored (in canonical form: "code:issuer"), or <c>null</c> for a trustline to liquidity
+    ///     pool shares.
     /// </summary>
     [JsonPropertyName("asset")]
-    public required string Asset { get; init; }
+    public string? Asset { get; init; }
 
     /// <summary>
     ///     The account ID of the former sponsor.

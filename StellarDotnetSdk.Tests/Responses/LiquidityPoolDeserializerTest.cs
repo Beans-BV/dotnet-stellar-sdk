@@ -35,6 +35,30 @@ public class LiquidityPoolDeserializerTest
     }
 
     /// <summary>
+    ///     Verifies that a LiquidityPoolResponse with a null last_modified_time, which Horizon sends when the
+    ///     last modified ledger is older than its retained history, reads it as the default timestamp and writes it back
+    ///     as null.
+    /// </summary>
+    [TestMethod]
+    public void SerializeDeserialize_WithNullLastModifiedTime_RoundTripsAsNull()
+    {
+        // Arrange
+        var json = Utils.ReadTestDataWithProperty("liquidityPool.json", "last_modified_time", null);
+        var instance = JsonSerializer.Deserialize<LiquidityPoolResponse>(json, JsonOptions.DefaultOptions);
+
+        // Act
+        var serialized = JsonSerializer.Serialize(instance, JsonOptions.DefaultOptions);
+        var back = JsonSerializer.Deserialize<LiquidityPoolResponse>(serialized, JsonOptions.DefaultOptions);
+
+        // Assert
+        Assert.IsNotNull(instance);
+        Assert.AreEqual(default, instance.LastModifiedTime);
+        StringAssert.Contains(serialized, "\"last_modified_time\":null");
+        Assert.IsNotNull(back);
+        Assert.AreEqual(default, back.LastModifiedTime);
+    }
+
+    /// <summary>
     ///     Verifies that LiquidityPoolResponse can be serialized and deserialized correctly (round-trip).
     /// </summary>
     [TestMethod]
@@ -90,6 +114,12 @@ public class LiquidityPoolDeserializerTest
         Assert.AreNotEqual(reserveA, reserveC);
         Assert.AreNotEqual(reserveA, reserveD);
         Assert.AreNotEqual(reserveC, reserveD);
+
+        var withoutAsset = new Reserve { Amount = "2000.0000000" };
+        Assert.AreNotEqual(reserveA, withoutAsset);
+        Assert.AreNotEqual(withoutAsset, reserveA);
+        Assert.AreEqual(withoutAsset, new Reserve { Amount = "2000.0000000" });
+        Assert.AreEqual(withoutAsset.GetHashCode(), new Reserve { Amount = "2000.0000000" }.GetHashCode());
     }
 
 
@@ -105,11 +135,11 @@ public class LiquidityPoolDeserializerTest
         Assert.AreEqual("666.6666664", instance.TotalShares);
 
         Assert.AreEqual("310.0000000", instance.Reserves[0].Amount);
-        Assert.AreEqual("native", instance.Reserves[0].Asset.CanonicalName());
+        Assert.AreEqual("native", instance.Reserves[0].Asset?.CanonicalName());
 
         Assert.AreEqual("1435.2855840", instance.Reserves[1].Amount);
         Assert.AreEqual("TEST:GC6ZBHGJGGTPVLYALOKQNQSQUXHJUYDZ7VLMAPU2MERVTYMKVL2GTEST",
-            instance.Reserves[1].Asset.CanonicalName());
+            instance.Reserves[1].Asset?.CanonicalName());
         Assert.AreEqual(1694L, instance.LastModifiedLedger);
         Assert.AreEqual(new DateTimeOffset(2025, 8, 14, 19, 44, 19, TimeSpan.Zero), instance.LastModifiedTime);
         Assert.AreEqual(

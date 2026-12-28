@@ -37,16 +37,18 @@ public class SetTrustlineFlagsOperationResponse : OperationResponse
     public required string Trustor { get; init; }
 
     /// <summary>
-    ///     Array of flag names to clear (e.g., ["authorized", "authorized_to_maintain_liabilities"]).
+    ///     Array of flag names to clear (e.g., ["authorized", "clawback_enabled"]), or <c>null</c> when the operation
+    ///     clears no flags. Horizon misspells the maintain-liabilities flag as "authorized_to_maintain_liabilites".
     /// </summary>
     [JsonPropertyName("clear_flags_s")]
-    public required string[] ClearFlags { get; init; }
+    public string[]? ClearFlags { get; init; }
 
     /// <summary>
-    ///     Array of flag names to set (e.g., ["authorized", "clawback_enabled"]).
+    ///     Array of flag names to set (e.g., ["authorized", "clawback_enabled"]), or <c>null</c> when the operation
+    ///     sets no flags.
     /// </summary>
     [JsonPropertyName("set_flags_s")]
-    public required string[] SetFlags { get; init; }
+    public string[]? SetFlags { get; init; }
 
     /// <summary>
     ///     The asset for which trustline flags are being modified.
