@@ -6,15 +6,6 @@ All notable changes to this project are documented here. The format is based on
 
 ## [Unreleased]
 
-### Changed
-
-- **Breaking (behavioral):** `Page<T>.NextPage()` and `PreviousPage()` now page with the client that fetched
-  the page (see Fixed), so they fail with `ObjectDisposedException` once that client is disposed, where they
-  used to page on with a new client. A `Server` disposes a client it created when it is disposed, so code that
-  returns a page from a `using` block around its `Server`, or disposes a client it passed to `Server` or to
-  `Link.Follow(HttpClient)`, must page through first
-  ([#193](https://github.com/Beans-BV/dotnet-stellar-sdk/issues/193)).
-
 ### Fixed
 
 - `Page<T>.NextPage()` and `PreviousPage()` followed the `next`/`prev` link with a new, unconfigured
@@ -28,8 +19,11 @@ All notable changes to this project are documented here. The format is based on
   fetched from. A redirect from that server is followed by the client's handler as for any other request,
   with the client's default headers other than `Authorization`, which the .NET handlers drop on a redirect;
   give the client a handler with `AllowAutoRedirect = false` to refuse redirects. A page the SDK did not
-  fetch (for example, one you deserialized yourself) still follows its link
-  as it is, with a new client ([#193](https://github.com/Beans-BV/dotnet-stellar-sdk/issues/193)).
+  fetch (for example, one you deserialized yourself) still follows its link as it is, with a new client. A
+  page whose client has been disposed (for example, one returned from a `using` block around its `Server`)
+  pages on with a new client too, so code that disposes the client before paging on keeps working as it did,
+  but without the client's configuration; that request still goes to the scheme, host and port the page was
+  fetched from ([#193](https://github.com/Beans-BV/dotnet-stellar-sdk/issues/193)).
 
 - `Transaction.FromEnvelopeXdr`, `TransactionBuilder.FromEnvelopeXdr`, `FeeBumpTransaction.FromEnvelopeXdr` and
   `Operation.FromXdr` threw `NotSupportedException` for any transaction holding an `ALLOW_TRUST` or `INFLATION`
