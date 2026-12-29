@@ -83,7 +83,8 @@ public class OperationsRequestBuilder : RequestBuilderStreamable<OperationsReque
         {
             throw new ArgumentException($"Claimable balance ID {claimableBalanceId} is not valid.");
         }
-        SetSegments("claimable_balances", claimableBalanceId, "operations");
+        // Horizon answers 404 to an uppercase ID.
+        SetSegments("claimable_balances", claimableBalanceId.ToLowerInvariant(), "operations");
 
         return this;
     }

@@ -57,7 +57,10 @@ public static class ClaimableBalanceIdUtils
     ///     The hex ID can then be used in Horizon or RPC endpoints.
     /// </summary>
     /// <param name="base32Id">A base32-encoded claimable balance ID (B...).</param>
-    /// <returns>A hex-encoded claimable balance ID.</returns>
+    /// <returns>
+    ///     A hex-encoded claimable balance ID, in uppercase. Horizon itself matches only lowercase IDs; the SDK's request
+    ///     builders convert the ID, so lowercase it yourself only when you call Horizon without them.
+    /// </returns>
     public static string ToHexString(string base32Id)
     {
         var xdr = ToXdr(base32Id);

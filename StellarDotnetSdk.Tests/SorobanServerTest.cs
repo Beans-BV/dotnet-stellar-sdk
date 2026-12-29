@@ -8,6 +8,7 @@ using Microsoft.VisualStudio.TestTools.UnitTesting;
 using StellarDotnetSdk.Accounts;
 using StellarDotnetSdk.Assets;
 using StellarDotnetSdk.Claimants;
+using StellarDotnetSdk.Converters;
 using StellarDotnetSdk.Exceptions;
 using StellarDotnetSdk.LedgerEntries;
 using StellarDotnetSdk.LedgerKeys;
@@ -2654,6 +2655,62 @@ public class StellarRpcServerTest
         Assert.AreEqual("stellar-core 22.0.0 (721fd0a654d5e82d38c748a91053e530a475193d)",
             response.CaptiveCoreVersion);
         Assert.AreEqual(22, response.ProtocolVersion);
+    }
+
+    /// <summary>
+    ///     Verifies that StellarRpcServer.GetVersionInfo reads the response of a current server, which sends only
+    ///     camelCase names.
+    /// </summary>
+    [TestMethod]
+    public async Task GetVersionInfo_WithCamelCaseNamesOnly_ReturnsVersionInfo()
+    {
+        // Arrange
+        const string json =
+            """
+            {
+              "jsonrpc": "2.0",
+              "id": "8675309",
+              "result": {
+                "version": "30.0.1-6b6ec60c8bde5a93984b6290065d3882d384b25d",
+                "commitHash": "6b6ec60c8bde5a93984b6290065d3882d384b25d",
+                "buildTimestamp": "2026-11-11T20:15:56",
+                "captiveCoreVersion": "stellar-core 30.0.0 (0e49751aa9ddf892302cca02cea7f3f5d97df9f1)",
+                "protocolVersion": 30
+              }
+            }
+            """;
+        using var sorobanServer = Utils.CreateTestStellarRpcServerWithContent(json);
+
+        // Act
+        var response = await sorobanServer.GetVersionInfo();
+
+        // Assert
+        Assert.AreEqual("30.0.1-6b6ec60c8bde5a93984b6290065d3882d384b25d", response.Version);
+        Assert.AreEqual("6b6ec60c8bde5a93984b6290065d3882d384b25d", response.CommitHash);
+        Assert.AreEqual("2026-11-11T20:15:56", response.BuildTimeStamp);
+        Assert.AreEqual("stellar-core 30.0.0 (0e49751aa9ddf892302cca02cea7f3f5d97df9f1)", response.CaptiveCoreVersion);
+        Assert.AreEqual(30, response.ProtocolVersion);
+    }
+
+    /// <summary>
+    ///     Verifies that the JSON written for a response read from camelCase names keeps the names the SDK has always
+    ///     written.
+    /// </summary>
+    [TestMethod]
+    public void GetVersionInfoResponse_ReadFromCamelCase_WritesSnakeCaseNamesOnly()
+    {
+        // Arrange
+        const string json =
+            """{"version":"v","commitHash":"hash","buildTimestamp":"time","captiveCoreVersion":"core","protocolVersion":30}""";
+        var info = JsonSerializer.Deserialize<GetVersionInfoResponse>(json, JsonOptions.DefaultOptions)!;
+
+        // Act
+        var written = JsonSerializer.Serialize(info, JsonOptions.DefaultOptions);
+
+        // Assert
+        Assert.AreEqual(
+            """{"build_time_stamp":"time","captive_core_version":"core","commit_hash":"hash","protocol_version":30,"Version":"v"}""",
+            written);
     }
 
     /// <summary>

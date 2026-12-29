@@ -35,18 +35,19 @@ public class ClaimableBalanceIdUtilsTest
     }
 
     /// <summary>
-    ///     Verifies that ClaimableBalanceIdUtils.ToHexString converts base32 string to hex string.
+    ///     Verifies that ClaimableBalanceIdUtils.ToHexString converts base32 string to uppercase hex string. The case
+    ///     must not change: callers may have stored such IDs and compare them.
     /// </summary>
     [TestMethod]
     [DataRow("BAACTGRSCBRDR45S3BGUCQTYH7RSAJJ3ZWTXLUN7W6WM3NJTAIO5ZT2U6I",
-        "00000000299a32106238f3b2d84d4142783fe320253bcda775d1bfb7accdb533021ddccf")]
-    public void ToHexString_WithBase32String_ReturnsHexString(string input, string output)
+        "00000000299A32106238F3B2D84D4142783FE320253BCDA775D1BFB7ACCDB533021DDCCF")]
+    public void ToHexString_WithBase32String_ReturnsUppercaseHexString(string input, string output)
     {
         // Arrange
         // Base32 string and expected hex string provided via DataRow attribute
 
         // Act
-        var hex = ClaimableBalanceIdUtils.ToHexString(input).ToLower();
+        var hex = ClaimableBalanceIdUtils.ToHexString(input);
 
         // Assert
         Assert.AreEqual(output, hex);

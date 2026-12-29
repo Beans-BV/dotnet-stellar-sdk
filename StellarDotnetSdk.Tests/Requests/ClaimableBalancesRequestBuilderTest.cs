@@ -1,3 +1,4 @@
+using System.IO;
 using System.Threading.Tasks;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using StellarDotnetSdk.Accounts;
@@ -102,5 +103,24 @@ public class ClaimableBalancesRequestBuilderTest
 
         // Assert
         ClaimableBalanceDeserializerTest.AssertTestData(claimableBalance);
+    }
+
+    /// <summary>
+    ///     Verifies that ClaimableBalance sends an uppercase ID in lowercase, since Horizon answers 404 to uppercase.
+    /// </summary>
+    [TestMethod]
+    public async Task ClaimableBalance_WithUppercaseBalanceId_SendsItInLowercase()
+    {
+        // Arrange
+        const string id = "00000000c582697b67cbec7f9ce64f4dc67bfb2bfd26318bb9f964f4d70e3f41f650b1e6";
+        var json = await File.ReadAllTextAsync(Utils.GetTestDataPath("Responses/claimableBalance.json"));
+        using var client = Utils.CreateFakeHttpClient(out var handler, json);
+        using var server = new Server("https://horizon-testnet.stellar.org", client);
+
+        // Act
+        await server.ClaimableBalances.ClaimableBalance(id.ToUpperInvariant());
+
+        // Assert
+        Assert.AreEqual($"https://horizon-testnet.stellar.org/claimable_balances/{id}", handler.RequestUri!.ToString());
     }
 }

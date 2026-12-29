@@ -36,4 +36,34 @@ public class GetVersionInfoResponse
     ///     The version of the RPC server.
     /// </summary>
     public string Version { get; init; }
+
+    // Current RPC servers send only these camelCase names, servers before Protocol 22 only the snake_case ones above,
+    // and Protocol 22 servers both, with equal values. They have no getter, so the JSON the SDK writes keeps its names.
+    [JsonInclude]
+    [JsonPropertyName("buildTimestamp")]
+    private string? CamelCaseBuildTimeStamp
+    {
+        init => BuildTimeStamp = value!;
+    }
+
+    [JsonInclude]
+    [JsonPropertyName("captiveCoreVersion")]
+    private string? CamelCaseCaptiveCoreVersion
+    {
+        init => CaptiveCoreVersion = value!;
+    }
+
+    [JsonInclude]
+    [JsonPropertyName("commitHash")]
+    private string? CamelCaseCommitHash
+    {
+        init => CommitHash = value!;
+    }
+
+    [JsonInclude]
+    [JsonPropertyName("protocolVersion")]
+    private int? CamelCaseProtocolVersion
+    {
+        init => ProtocolVersion = value ?? 0;
+    }
 }
