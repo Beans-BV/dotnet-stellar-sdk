@@ -74,6 +74,23 @@ public class OperationsRequestBuilderTest
     }
 
     /// <summary>
+    ///     Verifies that ForClaimableBalance sends an uppercase ID in lowercase, since Horizon answers 404 to uppercase.
+    /// </summary>
+    [TestMethod]
+    public void ForClaimableBalance_WithUppercaseBalanceId_SendsItInLowercase()
+    {
+        // Arrange
+        const string id = "00000000846c047755e4a46912336f56096b48ece78ddb5fbf6d90f0eb4ecae5324fbddb";
+        using var server = new Server("https://horizon-testnet.stellar.org");
+
+        // Act
+        var uri = server.Operations.ForClaimableBalance(id.ToUpperInvariant()).BuildUri();
+
+        // Assert
+        Assert.AreEqual($"https://horizon-testnet.stellar.org/claimable_balances/{id}/operations", uri.ToString());
+    }
+
+    /// <summary>
     ///     Verifies that OperationsRequestBuilder.ForClaimableBalance correctly constructs URI for claimable balance
     ///     operations with valid ID.
     /// </summary>

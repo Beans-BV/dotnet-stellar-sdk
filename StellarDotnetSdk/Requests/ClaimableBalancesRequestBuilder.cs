@@ -83,7 +83,8 @@ public class
     /// <returns>The <see cref="ClaimableBalanceResponse" />.</returns>
     public Task<ClaimableBalanceResponse> ClaimableBalance(string balanceId)
     {
-        SetSegments("claimable_balances", balanceId);
+        // Horizon answers 404 to an uppercase ID.
+        SetSegments("claimable_balances", balanceId?.ToLowerInvariant()!);
         return ClaimableBalance(BuildUri());
     }
 }

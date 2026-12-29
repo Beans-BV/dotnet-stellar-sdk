@@ -84,6 +84,16 @@ All notable changes to this project are documented here. The format is based on
   ([#284](https://github.com/Beans-BV/dotnet-stellar-sdk/pull/284),
   [#286](https://github.com/Beans-BV/dotnet-stellar-sdk/issues/286)).
 
+- `GetVersionInfoResponse.CommitHash`, `BuildTimeStamp` and `CaptiveCoreVersion` were `null` and
+  `ProtocolVersion` was `0` against current RPC servers, which send these fields only under camelCase names. The
+  SDK read only the older snake_case names. It now reads both.
+
+- Horizon answered `404` when `CreateClaimableBalanceSuccess.BalanceId` was used to look up the new balance: the
+  SDK returns the ID in uppercase hex and Horizon matches only lowercase. The same went for the `BalanceId` of a
+  decoded claim or clawback operation or `LedgerKeyClaimableBalance`. `ClaimableBalances.ClaimableBalance(id)`
+  and `ForClaimableBalance(id)` on the transactions and operations builders now send the ID in lowercase. The IDs
+  the SDK returns are unchanged, so compare them with the ones Horizon returns ignoring case.
+
 ## [17.0.0] - 2026-10-29
 
 > **Major release; recompile required.** Protocol 30 support: XDR regenerated from stellar-xdr `v30.0` (CAP-84

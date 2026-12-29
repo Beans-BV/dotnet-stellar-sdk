@@ -86,7 +86,8 @@ public class TransactionsRequestBuilder : RequestBuilderStreamable<TransactionsR
             throw new ArgumentNullException(nameof(claimableBalance), "claimableBalance cannot be null");
         }
 
-        SetSegments("claimable_balances", claimableBalance, "transactions");
+        // Horizon answers 404 to an uppercase ID.
+        SetSegments("claimable_balances", claimableBalance.ToLowerInvariant(), "transactions");
 
         return this;
     }
