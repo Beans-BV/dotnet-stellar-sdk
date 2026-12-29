@@ -123,16 +123,18 @@ public class InvokeHostFunctionOperationResponse : OperationResponse
         public MuxedIdType? DestinationMuxedIdType { get; init; }
 
         /// <summary>
-        ///     The account address that sent the asset.
+        ///     The address that sent the asset, or <c>null</c> for a balance change that has no sender, such as a
+        ///     mint.
         /// </summary>
         [JsonPropertyName("from")]
-        public required string From { get; init; }
+        public string? From { get; init; }
 
         /// <summary>
-        ///     The account address that received the asset.
+        ///     The address that received the asset, or <c>null</c> for a balance change that has no receiver, such
+        ///     as a burn.
         /// </summary>
         [JsonPropertyName("to")]
-        public required string To { get; init; }
+        public string? To { get; init; }
 
         /// <summary>
         ///     The type of balance change (e.g., "transfer", "mint", "burn").

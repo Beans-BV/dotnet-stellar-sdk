@@ -33,6 +33,48 @@ public class ClaimableBalanceDeserializerTest
     }
 
     /// <summary>
+    ///     Verifies that a ClaimableBalanceResponse with a null last_modified_time, which Horizon sends when the
+    ///     last modified ledger is older than its retained history, reads it as the default timestamp and writes it back
+    ///     as null.
+    /// </summary>
+    [TestMethod]
+    public void SerializeDeserialize_WithNullLastModifiedTime_RoundTripsAsNull()
+    {
+        // Arrange
+        var json = Utils.ReadTestDataWithProperty("claimableBalance.json", "last_modified_time", null);
+        var instance = JsonSerializer.Deserialize<ClaimableBalanceResponse>(json, JsonOptions.DefaultOptions);
+
+        // Act
+        var serialized = JsonSerializer.Serialize(instance, JsonOptions.DefaultOptions);
+        var back = JsonSerializer.Deserialize<ClaimableBalanceResponse>(serialized, JsonOptions.DefaultOptions);
+
+        // Assert
+        Assert.IsNotNull(instance);
+        Assert.AreEqual(default, instance.LastModifiedTime);
+        StringAssert.Contains(serialized, "\"last_modified_time\":null");
+        Assert.IsNotNull(back);
+        Assert.AreEqual(default, back.LastModifiedTime);
+    }
+
+    /// <summary>
+    ///     Verifies that a ClaimableBalanceResponse without last_modified_time is rejected: Horizon always sends the
+    ///     property, so only a null reads as the default timestamp.
+    /// </summary>
+    [TestMethod]
+    public void Deserialize_WithMissingLastModifiedTime_ThrowsJsonException()
+    {
+        // Arrange
+        var json = Utils.ReadTestDataWithoutProperty("claimableBalance.json", "last_modified_time");
+
+        // Act
+        var exception = Assert.ThrowsException<JsonException>(() =>
+            JsonSerializer.Deserialize<ClaimableBalanceResponse>(json, JsonOptions.DefaultOptions));
+
+        // Assert
+        StringAssert.Contains(exception.Message, "last_modified_time");
+    }
+
+    /// <summary>
     ///     Verifies that ClaimableBalanceResponse can be serialized and deserialized correctly (round-trip).
     /// </summary>
     [TestMethod]

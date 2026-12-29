@@ -13,10 +13,11 @@ public class CreateClaimableBalanceOperationResponse : OperationResponse
     public override int TypeId => 14;
 
     /// <summary>
-    ///     The account that sponsored the creation of the claimable balance.
+    ///     The account that sponsored the creation of the claimable balance, or <c>null</c> when the transaction
+    ///     failed.
     /// </summary>
     [JsonPropertyName("sponsor")]
-    public required string Sponsor { get; init; }
+    public string? Sponsor { get; init; }
 
     /// <summary>
     ///     The asset held in the claimable balance.

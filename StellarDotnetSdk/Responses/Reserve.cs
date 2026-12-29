@@ -17,10 +17,10 @@ public sealed class Reserve
     public required string Amount { get; init; }
 
     /// <summary>
-    ///     The asset held in this reserve.
+    ///     The asset held in this reserve, or <c>null</c> in a liquidity pool operation whose transaction failed.
     /// </summary>
     [JsonPropertyName("asset")]
-    public required Asset Asset { get; init; }
+    public Asset? Asset { get; init; }
 
     /// <inheritdoc />
     public override bool Equals(object? obj)
@@ -38,7 +38,7 @@ public sealed class Reserve
     {
         var hashCode = 1588693772;
         hashCode = hashCode * -1521134295 + EqualityComparer<string>.Default.GetHashCode(Amount);
-        hashCode = hashCode * -1521134295 + EqualityComparer<Asset>.Default.GetHashCode(Asset);
+        hashCode = hashCode * -1521134295 + (Asset?.GetHashCode() ?? 0);
         return hashCode;
     }
 }

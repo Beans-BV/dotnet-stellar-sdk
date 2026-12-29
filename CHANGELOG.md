@@ -12,6 +12,33 @@ All notable changes to this project are documented here. The format is based on
   support in minor releases before the Mainnet vote, which target frameworks we ship and when one is dropped,
   and which versions get fixes ([#264](https://github.com/Beans-BV/dotnet-stellar-sdk/issues/264)).
 
+### Changed
+
+- Eleven response properties are now annotated as nullable and no longer `required`, because Horizon leaves
+  the field out in valid responses (see Fixed). Compiled code keeps working. When you recompile with nullable
+  reference types on, the compiler warns where you read one without a null check, which fails the build if you
+  treat warnings as errors
+  ([#304](https://github.com/Beans-BV/dotnet-stellar-sdk/issues/304)):
+  - `TransactionResponsePreconditions.TimeBounds`.
+  - `InvokeHostFunctionOperationResponse.AssetContractBalanceChange.From` and `To`.
+  - `SetTrustlineFlagsOperationResponse.SetFlags` and `ClearFlags`, as in `SetOptionsOperationResponse`.
+  - `EndSponsoringFutureReservesOperationResponse.BeginSponsor` and
+    `CreateClaimableBalanceOperationResponse.Sponsor`.
+  - `Reserve.Asset`. It is only `null` in the reserves of a liquidity pool operation, never in those of a
+    `LiquidityPoolResponse`.
+  - `Asset` on `TrustlineSponsorshipCreatedEffectResponse`, `TrustlineSponsorshipUpdatedEffectResponse` and
+    `TrustlineSponsorshipRemovedEffectResponse`. It is `null` for a trustline to liquidity pool shares, and
+    17.x has no property for the pool's ID.
+
+- `AccountResponse.LastModifiedTime`, `ClaimableBalanceResponse.LastModifiedTime` and
+  `LiquidityPoolResponse.LastModifiedTime` hold `default(DateTimeOffset)` (0001-01-01) where Horizon sends
+  `null` (see Fixed), so compare against `default` before using the value. They keep their `DateTimeOffset`
+  type in 17.x, because changing it would break compiled code, and become `DateTimeOffset?` in 18.0.0.
+  If you deserialize one of these responses with your own System.Text.Json source-generated context, the build
+  gives a `SYSLIB1220` warning, which fails it if you treat warnings as errors, and a `null` still throws; use
+  `JsonOptions.DefaultOptions` instead
+  ([#304](https://github.com/Beans-BV/dotnet-stellar-sdk/issues/304)).
+
 ### Deprecated
 
 - The `net8.0` target. .NET 8 reached end of support on 2026-11-10. 17.x keeps shipping `net8.0`, and it is
@@ -20,6 +47,29 @@ All notable changes to this project are documented here. The format is based on
   `net10.0` assembly ([#264](https://github.com/Beans-BV/dotnet-stellar-sdk/issues/264)).
 
 ### Fixed
+
+- Some valid Horizon responses could not be deserialized and failed with a `JsonException`, because the SDK
+  required fields that Horizon does not always send. One such record fails the whole page it is on, so a
+  payments or operations listener that resumes from its cursor got stuck on it
+  ([#304](https://github.com/Beans-BV/dotnet-stellar-sdk/issues/304)):
+  - `last_modified_time` is `null` for an account, claimable balance or liquidity pool whose last change is
+    in a ledger outside the history Horizon keeps. On Mainnet that includes the first page of
+    `/claimable_balances`. It is now read as `default(DateTimeOffset)` (see Changed).
+  - A transaction's `preconditions` have no `timebounds` when the transaction sets none, for example one with
+    only ledger bounds.
+  - An `asset_balance_changes` entry of an `invoke_host_function` operation has no `to` for a burn or
+    clawback and no `from` for a mint.
+  - A `set_trust_line_flags` operation has no `clear_flags_s` when it only sets flags and no `set_flags_s` when
+    it only clears them.
+  - In a failed transaction, an `end_sponsoring_future_reserves` operation has no `begin_sponsor`, a
+    `create_claimable_balance` operation has no `sponsor`, and the reserves of a `liquidity_pool_deposit` or
+    `liquidity_pool_withdraw` operation have no `asset`.
+  - A `trustline_sponsorship_created`, `trustline_sponsorship_updated` or `trustline_sponsorship_removed`
+    effect of a trustline to liquidity pool shares has a `liquidity_pool_id` and no `asset`.
+
+- `TransactionResponsePreconditions.LedgerBounds` was always `null`: the SDK read it from `ledger_bounds`,
+  while Horizon names the field `ledgerbounds`
+  ([#304](https://github.com/Beans-BV/dotnet-stellar-sdk/issues/304)).
 
 - `Page<T>.NextPage()` and `PreviousPage()` followed the `next`/`prev` link with a new, unconfigured
   `HttpClient`, so every page after the first went out without the bearer token, the `X-Client-Name` and

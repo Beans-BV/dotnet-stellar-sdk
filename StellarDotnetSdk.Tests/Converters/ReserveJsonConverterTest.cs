@@ -128,17 +128,24 @@ public class ReserveJsonConverterTest
     }
 
     /// <summary>
-    ///     Verifies that deserializing JSON with missing asset property throws JsonException.
+    ///     Verifies that a reserve without an asset property, which Horizon sends for an operation of a failed
+    ///     transaction, round-trips with a null Asset and without gaining the property.
     /// </summary>
     [TestMethod]
-    [ExpectedException(typeof(JsonException))]
-    public void Deserialize_WithMissingAsset_ThrowsJsonException()
+    public void SerializeDeserialize_WithMissingAsset_RoundTripsNullAsset()
     {
         // Arrange
         var json = @"{""amount"":""100""}";
 
         // Act
-        JsonSerializer.Deserialize<Reserve>(json, _options);
+        var reserve = JsonSerializer.Deserialize<Reserve>(json, _options);
+        var serialized = JsonSerializer.Serialize(reserve, _options);
+
+        // Assert
+        Assert.IsNotNull(reserve);
+        Assert.IsNull(reserve.Asset);
+        Assert.AreEqual("100", reserve.Amount);
+        Assert.AreEqual(json, serialized);
     }
 
     /// <summary>

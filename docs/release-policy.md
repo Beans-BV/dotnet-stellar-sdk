@@ -8,9 +8,9 @@ We don't release on a fixed schedule. Patches go out when fixes are ready, minor
 
 We follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html). In practice:
 
-- **Patch** (`17.0.x`): bug fixes and security fixes that don't need you to change your code or recompile. A fix that makes the SDK do what its docs already say is a patch, even when the old behavior was observable.
+- **Patch** (`17.0.x`): bug fixes and security fixes that don't need you to change your code or recompile. A fix that makes the SDK do what its docs already say is a patch, even when the old behavior was observable. The one exception to not changing your code is a property that turns out to be [optional on the network](#nullable-annotations).
 - **Minor** (`17.x.0`): anything additive. New APIs, new SEP clients, new overloads of existing methods, new `[Obsolete]` markers, and support for a new Stellar protocol (see [Protocol support](#protocol-support)), including the new enum members and `ScAddress` subclasses a protocol brings.
-- **Major** (`x.0.0`): a change that makes existing code fail to compile, fail at runtime without a recompile, or behave differently in a way you'd have to react to: removing or changing a public API (including adding a parameter to an existing method, even an optional one, since code compiled against the old signature then throws `MissingMethodException`), dropping a target framework, or a change to an existing XDR type that upstream forces on us.
+- **Major** (`x.0.0`): a change that makes existing code fail to compile, fail at runtime without a recompile, or behave differently in a way you'd have to react to: removing or changing a public API (including adding a parameter to an existing method, even an optional one, since code compiled against the old signature then throws `MissingMethodException`), dropping a target framework, or a change to an existing XDR type that upstream forces on us. New compiler warnings from correcting a property that's [optional on the network](#nullable-annotations) don't count, even if you treat warnings as errors.
 
 ### Breaking changes we can't avoid: upstream XDR
 
@@ -35,6 +35,14 @@ Breaking changes that aren't forced on us (removing obsolete APIs, dropping a ta
 Some bug fixes change what the SDK does at runtime for code that compiles fine either way. When a fix could break callers who did nothing wrong, we ship it in a patch with a fallback to the old behavior for the cases the new behavior can't handle, and remove the fallback in the next major. If no safe fallback exists, the fix waits for a major.
 
 The first case is the Horizon pagination fix ([#193](https://github.com/Beans-BV/dotnet-stellar-sdk/issues/193), [#273](https://github.com/Beans-BV/dotnet-stellar-sdk/pull/273)): following a page link now reuses your configured `HttpClient`, and falls back to the previous behavior where it can't, so it ships in a 17.0.x patch.
+
+### Nullable annotations
+
+Sometimes we annotate a property as non-nullable and it turns out the network can leave that field out. The annotation is the bug, so we correct it in a patch. This only covers reference types: going from `string` to `string?` doesn't change the compiled signature, so code you don't recompile keeps working. When you do recompile with nullable reference types on, you can get new warnings, and they fail your build if you treat warnings as errors. We list every property we change this way in the CHANGELOG under **Changed**.
+
+Value types are different. Going from `DateTimeOffset` to `DateTimeOffset?` changes the signature, so it waits for a major. Until then, if the missing value makes the whole response fail, a patch can read it as the type's `default` instead. We only do that when `default` can't be mistaken for a real value: 0001-01-01 is clearly not a ledger time, but `false` or `0` could be real, so those wait for the major. You do have to check for `default` before using such a property, but the alternative is an exception and no response at all. If you use your own System.Text.Json source-generated context, the converter that does this can also give you a new build warning. We list these properties in the CHANGELOG under **Changed** too, with what to check for.
+
+The first case is [#304](https://github.com/Beans-BV/dotnet-stellar-sdk/issues/304).
 
 ### What the recent releases looked like
 

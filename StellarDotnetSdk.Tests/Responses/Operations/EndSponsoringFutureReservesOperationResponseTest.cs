@@ -33,6 +33,27 @@ public class EndSponsoringFutureReservesOperationResponseTest
         AssertEndSponsoringFutureReservesData(back);
     }
 
+    /// <summary>
+    ///     Verifies that an operation of a failed transaction, which Horizon sends without "begin_sponsor", round-trips
+    ///     with a null BeginSponsor.
+    /// </summary>
+    [TestMethod]
+    public void SerializeDeserialize_WithoutBeginSponsor_RoundTripsNullBeginSponsor()
+    {
+        // Arrange
+        var json = Utils.ReadTestDataWithoutProperty("endSponsoringFutureReserves.json", "begin_sponsor");
+        var instance = JsonSerializer.Deserialize<OperationResponse>(json, JsonOptions.DefaultOptions);
+
+        // Act
+        var serialized = JsonSerializer.Serialize(instance, JsonOptions.DefaultOptions);
+        var back = JsonSerializer.Deserialize<OperationResponse>(serialized, JsonOptions.DefaultOptions);
+
+        // Assert
+        var operation = back as EndSponsoringFutureReservesOperationResponse;
+        Assert.IsNotNull(operation);
+        Assert.IsNull(operation.BeginSponsor);
+    }
+
     private static void AssertEndSponsoringFutureReservesData(OperationResponse instance)
     {
         Assert.IsTrue(instance is EndSponsoringFutureReservesOperationResponse);

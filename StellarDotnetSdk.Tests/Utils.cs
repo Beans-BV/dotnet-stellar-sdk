@@ -5,6 +5,7 @@ using System.Linq;
 using System.Net;
 using System.Net.Http;
 using System.Runtime.CompilerServices;
+using System.Text.Json.Nodes;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
@@ -130,6 +131,31 @@ public static class Utils
 
         return Path.Combine("TestData", testRelativeDirectoryPath, jsonFilePath);
 #endif
+    }
+
+    /// <summary>
+    ///     Reads a JSON data file, located as in <see cref="GetTestDataPath" />, with one of its existing top-level
+    ///     properties set to <paramref name="value" />.
+    /// </summary>
+    public static string ReadTestDataWithProperty(string jsonFilePath, string propertyName, JsonNode? value,
+        [CallerFilePath] string testFilePath = "")
+    {
+        var node = JsonNode.Parse(File.ReadAllText(GetTestDataPath(jsonFilePath, testFilePath)))!.AsObject();
+        Assert.IsTrue(node.ContainsKey(propertyName), $"{jsonFilePath} has no property {propertyName}.");
+        node[propertyName] = value;
+        return node.ToJsonString();
+    }
+
+    /// <summary>
+    ///     Reads a JSON data file, located as in <see cref="GetTestDataPath" />, with one of its top-level properties
+    ///     left out.
+    /// </summary>
+    public static string ReadTestDataWithoutProperty(string jsonFilePath, string propertyName,
+        [CallerFilePath] string testFilePath = "")
+    {
+        var node = JsonNode.Parse(File.ReadAllText(GetTestDataPath(jsonFilePath, testFilePath)))!.AsObject();
+        Assert.IsTrue(node.Remove(propertyName), $"{jsonFilePath} has no property {propertyName}.");
+        return node.ToJsonString();
     }
 
     public static TransactionResult AssertResultOfType(string xdr, Type resultType, bool isSuccess)

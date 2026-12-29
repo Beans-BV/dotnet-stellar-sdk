@@ -27,11 +27,12 @@ public class ReserveJsonConverter : JsonConverter<Reserve>
         {
             throw new JsonException(
                 $"Expected StartObject for {nameof(Reserve)} but found {reader.TokenType}. " +
-                "Reserve must be a JSON object with 'asset' and 'amount' properties."
+                "Reserve must be a JSON object with an 'amount' property and an optional 'asset' property."
             );
         }
 
-        string? assetName = null;
+        // Horizon leaves the asset out of the reserves of an operation whose transaction failed.
+        Asset? asset = null;
         string? amount = null;
         var seen = JsonDuplicatePropertyGuard.CreateSeenSet();
 
@@ -50,7 +51,12 @@ public class ReserveJsonConverter : JsonConverter<Reserve>
                 switch (propertyName)
                 {
                     case "asset":
-                        assetName = reader.GetString();
+                        var assetName = reader.GetString();
+                        if (string.IsNullOrEmpty(assetName))
+                        {
+                            throw new JsonException($"JSON value for asset is null or empty in {nameof(Reserve)}.");
+                        }
+                        asset = AssetJsonReadHelper.CreateAsset(assetName);
                         break;
                     case "amount":
                         amount = reader.GetString();
@@ -65,17 +71,10 @@ public class ReserveJsonConverter : JsonConverter<Reserve>
             }
         }
 
-        if (string.IsNullOrEmpty(assetName))
-        {
-            throw new JsonException($"JSON value for asset is missing in {nameof(Reserve)}.");
-        }
-
         if (string.IsNullOrEmpty(amount))
         {
             throw new JsonException($"JSON value for amount is missing in {nameof(Reserve)}.");
         }
-
-        var asset = AssetJsonReadHelper.CreateAsset(assetName);
 
         return new Reserve
         {

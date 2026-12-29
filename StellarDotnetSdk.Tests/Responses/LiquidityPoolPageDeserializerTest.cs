@@ -69,11 +69,11 @@ public class LiquidityPoolPageDeserializerTest
         Assert.AreEqual("b26c0d6545349ad7f44ba758b7c705459537201583f2e524635be04aff84bc69",
             poolsPage.Records[1].PagingToken);
 
-        Assert.AreEqual("native", poolsPage.Records[1].Reserves[0].Asset.CanonicalName());
+        Assert.AreEqual("native", poolsPage.Records[1].Reserves[0].Asset?.CanonicalName());
         Assert.AreEqual("0.0000000", poolsPage.Records[1].Reserves[0].Amount);
 
         Assert.AreEqual("USDC:GAKMOAANQHJKF5735OYVSQZL6KC3VMFL4LP4ZYY2LWK256TSUG45IEFB",
-            poolsPage.Records[1].Reserves[1].Asset.CanonicalName());
+            poolsPage.Records[1].Reserves[1].Asset?.CanonicalName());
         Assert.AreEqual("0.0000000", poolsPage.Records[1].Reserves[1].Amount);
 
         Assert.AreEqual("0.0000000", poolsPage.Records[1].TotalShares);

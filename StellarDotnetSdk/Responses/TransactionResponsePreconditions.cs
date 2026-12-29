@@ -8,15 +8,17 @@ namespace StellarDotnetSdk.Responses;
 public sealed class TransactionResponsePreconditions
 {
     /// <summary>
-    ///     Link to the source account of this transaction.
+    ///     The time range for which this transaction is valid, or <c>null</c> when the transaction has no time
+    ///     bounds.
     /// </summary>
     [JsonPropertyName("timebounds")]
-    public required TimeBounds TimeBounds { get; init; }
+    public TimeBounds? TimeBounds { get; init; }
 
     /// <summary>
-    ///     The ledger range for which this transaction is valid, as unsigned 32-bit integers.
+    ///     The ledger range for which this transaction is valid, as unsigned 32-bit integers, or <c>null</c> when
+    ///     the transaction has no ledger bounds.
     /// </summary>
-    [JsonPropertyName("ledger_bounds")]
+    [JsonPropertyName("ledgerbounds")]
     public LedgerBounds? LedgerBounds { get; init; }
 
     /// <summary>

@@ -1,6 +1,7 @@
 ﻿using System;
 using System.IO;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using StellarDotnetSdk.Assets;
 using StellarDotnetSdk.Converters;
@@ -1882,6 +1883,37 @@ public class EffectDeserializerTest
         Assert.AreEqual("XYZ:GD2I2F7SWUHBAD7XBIZTF7MBMWQYWJVEFMWTXK76NSYVOY52OJRYNTIY", effect.Asset);
         Assert.AreEqual("GAEJ2UF46PKAPJYED6SQ45CKEHSXV63UQEYHVUZSVJU6PK5Y4ZVA4ELU", effect.FormerSponsor);
         Assert.AreEqual("GB5N4275ETC6A77K4DTDL3EFAQMN66PC7UITDUZUBM7Y6LDJP7EYSGOB", effect.NewSponsor);
+    }
+
+    /// <summary>
+    ///     Verifies that the sponsorship effects of a trustline to liquidity pool shares, which Horizon sends with
+    ///     "liquidity_pool_id" in place of "asset", round-trip with a null Asset.
+    /// </summary>
+    [TestMethod]
+    [DataRow("trustlineSponsorshipCreated.json")]
+    [DataRow("trustlineSponsorshipUpdated.json")]
+    [DataRow("trustlineSponsorshipRemoved.json")]
+    public void SerializeDeserialize_WithPoolShareTrustlineSponsorshipEffect_RoundTripsNullAsset(string fileName)
+    {
+        // Arrange
+        var node = JsonNode.Parse(Utils.ReadTestDataWithoutProperty(fileName, "asset"))!;
+        node["asset_type"] = "liquidity_pool";
+        node["liquidity_pool_id"] = "0c44cfeec621761faf760140d8abb17ed1939609b17e7eb3f106ca0656a56531";
+        var instance = JsonSerializer.Deserialize<EffectResponse>(node.ToJsonString(), JsonOptions.DefaultOptions);
+
+        // Act
+        var serialized = JsonSerializer.Serialize(instance, JsonOptions.DefaultOptions);
+        var back = JsonSerializer.Deserialize<EffectResponse>(serialized, JsonOptions.DefaultOptions);
+
+        // Assert
+        var asset = back switch
+        {
+            TrustlineSponsorshipCreatedEffectResponse created => created.Asset,
+            TrustlineSponsorshipUpdatedEffectResponse updated => updated.Asset,
+            TrustlineSponsorshipRemovedEffectResponse removed => removed.Asset,
+            _ => throw new AssertFailedException($"Unexpected effect type {back?.GetType().Name}."),
+        };
+        Assert.IsNull(asset);
     }
 
     /// <summary>
