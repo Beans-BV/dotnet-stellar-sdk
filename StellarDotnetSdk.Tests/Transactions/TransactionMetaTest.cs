@@ -585,9 +585,16 @@ public class TransactionMetaTest
             "AAAABAAAAAAAAAACAAAAAwMB9W8AAAAAAAAAAMNeM4F8YGyAFCD1SOx1Dbcf7fu7WrGuMz6jYIA0VpiMAAAAAAwCxUYC3oOmAAIMUwAAAAAAAAAAAAAAAAAAAAABAAAAAAAAAAAAAAEAAAAAAAAAAAAAAAAAAAAAAAAAAgAAAAAAAAAAAAAAAAAAAAMAAAAAAwH1bQAAAABl1RRAAAAAAQAAAAAAAAAAAAAAAQMB9W8AAAAAAAAAAMNeM4F8YGyAFCD1SOx1Dbcf7fu7WrGuMz6jYIA0VpiMAAAAAAwCxUYC3oOmAAIMVAAAAAAAAAAAAAAAAAAAAAABAAAAAAAAAAAAAAEAAAAAAAAAAAAAAAAAAAAAAAAAAgAAAAAAAAAAAAAAAAAAAAMAAAAAAwH1bwAAAABl1RRLAAAAAQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQAAAAAAAAAAAAAAASW0/NhZrsL6Y0hDjEibPDwQyYttIb5P08swy2iVPvl3AAAAAQAAAAAAAAACAAAADwAAAANmZWUAAAAAEgAAAAAAAAAAw14zgXxgbIAUIPVI7HUNtx/t+7tasa4zPqNggDRWmIwAAAAKAAAAAAAAAAAAAAAAAAAAZAAAAAA=";
 
         // Act
-        var decodedMeta = TransactionMeta.FromXdrBase64(meta);
+        var decodedMeta = (TransactionMetaV4)TransactionMeta.FromXdrBase64(meta);
 
         // Assert
         Assert.IsNotNull(decodedMeta);
+        Assert.AreEqual(2, decodedMeta.TransactionChangesBefore.Length);
+        var before = ((LedgerEntryState)decodedMeta.TransactionChangesBefore[0]).State;
+        var after = ((LedgerEntryUpdated)decodedMeta.TransactionChangesBefore[1]).UpdatedEntry;
+        Assert.IsNotNull(before.LedgerExtensionV1);
+        Assert.IsNull(before.LedgerExtensionV1.SponsoringId);
+        Assert.IsNotNull(after.LedgerExtensionV1);
+        Assert.IsNull(after.LedgerExtensionV1.SponsoringId);
     }
 }
