@@ -60,7 +60,7 @@ We ship three target frameworks today:
 
 NuGet picks the nearest match for your app. The [README](https://github.com/Beans-BV/dotnet-stellar-sdk/blob/main/README.md#platform-support) lists the small API differences between the assemblies.
 
-We build for LTS releases only. A Standard Term Support release like .NET 11 (GA in November 2026) runs our `net10.0` assembly, but we don't add a `net11.0` target. CI builds and tests on the .NET 10 SDK only, so we don't run the tests on the .NET 11 runtime today. The next target we expect to add is `net12.0`, the next LTS. Adding a target framework ships in a minor.
+We build for LTS releases only. A Standard Term Support release like .NET 11 (GA in November 2026) runs our `net10.0` assembly, but we don't add a `net11.0` target. CI builds with the .NET 10 SDK and also runs the `net10.0` tests on the .NET 11 runtime. The next target we expect to add is `net12.0`, the next LTS. Adding a target framework ships in a minor.
 
 ### When a .NET version reaches end of support
 
