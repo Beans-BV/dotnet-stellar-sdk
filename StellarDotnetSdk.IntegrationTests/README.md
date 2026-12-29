@@ -22,7 +22,8 @@ these variables — URLs as repo `vars.*`, tokens as `secrets.*`:
 | `INTEGRATION_FRIENDBOT_URL`     | `https://horizon-testnet.stellar.org` | Horizon used for Friendbot funding (see below) |
 | `INTEGRATION_STELLAR_RPC_URL`   | `https://soroban-testnet.stellar.org` | Stellar RPC base URL (used from Phase 2) |
 | `INTEGRATION_STELLAR_RPC_TOKEN` | _(none)_                              | Bearer token for `INTEGRATION_STELLAR_RPC_URL` |
-| `INTEGRATION_SEP10_HOME_DOMAIN` | `testanchor.stellar.org`              | Home domain of the SEP-10 anchor for the real-anchor auth test |
+| `INTEGRATION_SEP10_HOME_DOMAIN` | `testanchor.stellar.org`              | Home domain of the anchor for the SEP-10 auth test and the SEP-1 stellar.toml test, which needs `[DOCUMENTATION]` and `[[CURRENCIES]]` in the file |
+| `INTEGRATION_FEDERATION_ADDRESS` | `test*lobstr.co` | Address the federation test resolves (`name*domain`), on a public Mainnet federation server because the Testnet anchor hosts none |
 | `INTEGRATION_HTTP_TIMEOUT_SECONDS` | `45`                               | Per-request timeout for the Horizon + Stellar RPC clients (a stalled call fails fast instead of hanging on HttpClient's ~100s default) |
 
 ## Friendbot funding
@@ -38,6 +39,11 @@ present) before reporting the test as `Inconclusive` — that signals a Testnet 
 rate-limit, not an SDK regression. 5xx responses are retried the same way; a request timeout is
 reported `Inconclusive` without a retry. `OperationsTestBase.SubmitAsync` also reports a timeout,
 429 or 5xx from Horizon as `Inconclusive`, while a rejected transaction still fails the test.
+A Stellar RPC call wrapped in `SorobanIntegrationTestBase.WithTransientRetryAsync` is retried on
+connection failures, 429 and 5xx for up to 30s before reporting `Inconclusive`. A request timeout (45s by
+default) outlasts that window, so it is reported without a retry. Every other exception fails the test.
+The SEP-1 and Federation tests first fetch the same URLs without the SDK, and report any HTTP error status
+there, including 403 and 404, as `Inconclusive`.
 
 ## Testnet resets
 
@@ -47,5 +53,6 @@ is shared between runs. The exception within a run is the read-only Horizon quer
 balances, liquidity pools, effects): each provisions one scenario in `[OneTimeSetUp]` and queries
 it from several tests. The scenario is still built fresh on every run from fresh accounts, so
 assertions about it can be exact. Tests that read data they did not create (latest ledgers and
-their headers, fee stats, health, assets with a common code) assert only what holds for any such
+their headers, fee stats, health, RPC version info, assets with a common code, the anchor's
+stellar.toml, the federation address) assert only what holds for any such
 data: shape, invariants and, for ledger headers, lossless XDR round trips.

@@ -35,11 +35,17 @@ public static class TestnetConfig
     public static string? StellarRpcToken => EnvOrNull("INTEGRATION_STELLAR_RPC_TOKEN");
 
     /// <summary>
-    ///     Home domain of the SEP-10 anchor used by the real-anchor auth test. Defaults to SDF's
+    ///     Home domain of the anchor used by the SEP-10 auth test and the SEP-1 stellar.toml test. Defaults to SDF's
     ///     reference Testnet anchor; <c>ClientWebAuth.FromDomainAsync</c> discovers the auth endpoint
     ///     and signing key from this domain's stellar.toml.
     /// </summary>
     public static string Sep10HomeDomain => Env("INTEGRATION_SEP10_HOME_DOMAIN", "testanchor.stellar.org");
+
+    /// <summary>
+    ///     Federation address resolved by the federation test, as <c>name*domain</c>. SDF's Testnet anchor hosts no
+    ///     federation server, so the default is an address on a public Mainnet one; the lookup only reads.
+    /// </summary>
+    public static string FederationAddress => Env("INTEGRATION_FEDERATION_ADDRESS", "test*lobstr.co");
 
     /// <summary>
     ///     Per-request HTTP timeout for the main Horizon <c>Server</c> and the Stellar RPC client.
