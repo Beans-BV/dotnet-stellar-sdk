@@ -144,30 +144,4 @@ public class ExternalRefTests : SorobanIntegrationTestBase
             $"Stellar RPC did not serve the instance of the just-deployed contract {owner} within 30s " +
             $"(ingestion lag or RPC outage, not an SDK regression). {last?.Message}");
     }
-
-    /// <summary>
-    ///     Runs an RPC call, retrying it on transient backend errors (timeouts, connection failures, 429/5xx) for up
-    ///     to 30 seconds and then reporting <see cref="Assert.Inconclusive(string)" />, per the suite's flakiness
-    ///     policy. Every other exception, including the SDK exceptions under test, propagates unchanged.
-    /// </summary>
-    private static async Task<T> WithTransientRetryAsync<T>(Func<Task<T>> call, string what)
-    {
-        var deadline = DateTime.UtcNow.AddSeconds(30);
-        Exception? last = null;
-        while (DateTime.UtcNow < deadline)
-        {
-            try
-            {
-                return await call();
-            }
-            catch (Exception ex) when (IsTransientBackendError(ex))
-            {
-                last = ex;
-                await Task.Delay(TimeSpan.FromSeconds(2));
-            }
-        }
-        Assert.Inconclusive(
-            $"{what} kept failing with transient backend errors for 30s (not an SDK regression). {last?.Message}");
-        return default!; // unreachable — Assert.Inconclusive throws
-    }
 }

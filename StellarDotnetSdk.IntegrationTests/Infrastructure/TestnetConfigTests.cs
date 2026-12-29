@@ -36,6 +36,7 @@ public class TestnetConfigTests
         "INTEGRATION_STELLAR_RPC_URL",
         "INTEGRATION_STELLAR_RPC_TOKEN",
         "INTEGRATION_SEP10_HOME_DOMAIN",
+        "INTEGRATION_FEDERATION_ADDRESS",
         "INTEGRATION_HTTP_TIMEOUT_SECONDS",
     };
 
@@ -59,6 +60,19 @@ public class TestnetConfigTests
     {
         Environment.SetEnvironmentVariable("INTEGRATION_HORIZON_URL", "   ");
         TestnetConfig.HorizonUrl.Should().Be("https://horizon-testnet.stellar.org");
+    }
+
+    [Test]
+    public void FederationAddress_WhenEnvVarUnset_ReturnsPublicServerDefault()
+    {
+        TestnetConfig.FederationAddress.Should().Be("test*lobstr.co");
+    }
+
+    [Test]
+    public void FederationAddress_WhenEnvVarSet_ReturnsConfiguredValue()
+    {
+        Environment.SetEnvironmentVariable("INTEGRATION_FEDERATION_ADDRESS", "bob*example.com");
+        TestnetConfig.FederationAddress.Should().Be("bob*example.com");
     }
 
     [Test]

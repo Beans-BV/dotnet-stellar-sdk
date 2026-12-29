@@ -1,12 +1,17 @@
 using System;
+using System.Globalization;
+using System.Linq;
 using System.Threading.Tasks;
 using FluentAssertions;
 using NUnit.Framework;
 using StellarDotnetSdk.Accounts;
 using StellarDotnetSdk.Assets;
 using StellarDotnetSdk.Operations;
+using StellarDotnetSdk.Requests;
 using StellarDotnetSdk.Responses;
+using StellarDotnetSdk.Responses.Results;
 using StellarDotnetSdk.Transactions;
+using Claimant = StellarDotnetSdk.Claimants.Claimant;
 
 namespace StellarDotnetSdk.IntegrationTests.Infrastructure;
 
@@ -24,7 +29,29 @@ public abstract class OperationsTestBase : IntegrationTestBase
     ///     asserts success, and returns the response. A transient Horizon error while submitting is reported
     ///     <see cref="Assert.Inconclusive(string)" />; a rejected transaction stays a failure.
     /// </summary>
-    protected async Task<SubmitTransactionResponse> SubmitAsync(KeyPair source, params Operation[] operations)
+    protected Task<SubmitTransactionResponse> SubmitAsync(KeyPair source, params Operation[] operations)
+    {
+        return SubmitAsync(source, Array.Empty<KeyPair>(), operations);
+    }
+
+    /// <summary>
+    ///     As <see cref="SubmitAsync(KeyPair, Operation[])" />, also signing with
+    ///     <paramref name="additionalSigners" />, for transactions whose operations have other source accounts.
+    /// </summary>
+    protected async Task<SubmitTransactionResponse> SubmitAsync(KeyPair source, KeyPair[] additionalSigners,
+        params Operation[] operations)
+    {
+        var response = await SubmitExpectingAnyOutcomeAsync(source, additionalSigners, operations);
+        response.IsSuccess.Should().BeTrue("transaction should be accepted by Testnet");
+        return response;
+    }
+
+    /// <summary>
+    ///     Builds, signs and submits like <see cref="SubmitAsync(KeyPair, KeyPair[], Operation[])" />, but returns the
+    ///     response without asserting success, for tests that expect the network to reject the transaction.
+    /// </summary>
+    protected async Task<SubmitTransactionResponse> SubmitExpectingAnyOutcomeAsync(KeyPair source,
+        KeyPair[] additionalSigners, params Operation[] operations)
     {
         var sourceAccount = await LoadAccountAsync(source);
         var builder = new TransactionBuilder(sourceAccount);
@@ -35,6 +62,10 @@ public abstract class OperationsTestBase : IntegrationTestBase
 
         var tx = builder.Build();
         tx.Sign(source);
+        foreach (var signer in additionalSigners)
+        {
+            tx.Sign(signer);
+        }
 
         SubmitTransactionResponse? response = null;
         try
@@ -49,8 +80,41 @@ public abstract class OperationsTestBase : IntegrationTestBase
         }
 
         response.Should().NotBeNull();
-        response!.IsSuccess.Should().BeTrue("transaction should be accepted by Testnet");
-        return response;
+        return response!;
+    }
+
+    /// <summary>The result of the operation at <paramref name="index" /> in a successful transaction.</summary>
+    protected static T OperationResultAt<T>(SubmitTransactionResponse response, int index) where T : OperationResult
+    {
+        return response.Result.Should().BeOfType<TransactionResultSuccess>().Subject
+            .Results[index].Should().BeOfType<T>().Subject;
+    }
+
+    /// <summary>How much of <paramref name="asset" /> (native or issued) <paramref name="holder" /> has.</summary>
+    protected async Task<decimal> AssetBalanceAsync(KeyPair holder, Asset asset)
+    {
+        var account = await LoadAccountAsync(holder);
+        return decimal.Parse(account.Balances.Single(b => asset.Equals(b.Asset)).BalanceString,
+            CultureInfo.InvariantCulture);
+    }
+
+    /// <summary>
+    ///     Creates a claimable balance from <paramref name="creator" /> and returns its id as Horizon lists it.
+    ///     <paramref name="creator" /> must sponsor no other balance.
+    /// </summary>
+    protected async Task<string> CreateClaimableBalanceAsync(KeyPair creator, Asset asset, string amount,
+        Claimant claimant)
+    {
+        await SubmitAsync(creator, new CreateClaimableBalanceOperation(asset, amount, new[] { claimant }));
+        var page = await Server.ClaimableBalances.ForSponsor(creator).Execute();
+        return page.Records.Should().ContainSingle().Subject.Id;
+    }
+
+    /// <summary>Asserts that Horizon answers 404 for a claimable balance that used to exist.</summary>
+    protected async Task ClaimableBalanceShouldBeGoneAsync(string balanceId, string because)
+    {
+        var load = () => Server.ClaimableBalances.ClaimableBalance(balanceId);
+        (await load.Should().ThrowAsync<HttpResponseException>(because)).Which.StatusCode.Should().Be(404);
     }
 
     /// <summary>
