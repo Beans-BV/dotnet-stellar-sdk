@@ -84,6 +84,14 @@ All notable changes to this project are documented here. The format is based on
   ([#284](https://github.com/Beans-BV/dotnet-stellar-sdk/pull/284),
   [#286](https://github.com/Beans-BV/dotnet-stellar-sdk/issues/286)).
 
+- Request builders put ids into the URL path unescaped, so a `/` or `..` in an id fetched another resource
+  (`Offers.Offer("1/../../x")` requested `/x`), and a null or empty id requested the whole collection and failed
+  later with a `JsonException`. An id is now escaped and always stays one path segment, which also makes
+  `AccountData` work for keys that contain `/` or text such as `%2F`. A null, empty or whitespace id, `.` and
+  `..` now throw `ArgumentException` before any request is sent. Custom builders that pass several segments in one
+  `SetSegments` value, such as `"a/b"`, must pass them as separate values
+  ([#288](https://github.com/Beans-BV/dotnet-stellar-sdk/issues/288)).
+
 ## [17.0.0] - 2026-10-29
 
 > **Major release; recompile required.** Protocol 30 support: XDR regenerated from stellar-xdr `v30.0` (CAP-84
